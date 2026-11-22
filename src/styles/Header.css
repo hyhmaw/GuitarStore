@@ -111,6 +111,35 @@
   opacity: 0.6;
 }
 
+/* CART ICON */
+
+.header-cart-link {
+  position: relative;
+}
+
+.header-cart-count {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 17px;
+  height: 17px;
+  padding: 0 3px;
+  box-sizing: border-box;
+
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1;
+}
+
 /* MOBILE */
 
 @media (max-width: 600px) {
@@ -160,7 +189,6 @@
   background: rgba(0, 0, 0, 0.12);
 }
 
-/* Сохраняем прозрачность шапки на главной и About */
 .header-transparent:hover,
 .header-transparent:focus-within {
   background: var(--surface);

@@ -1,9 +1,20 @@
+
 import logo from "../img/logo.png";
 import whiteLogo from "../img/logo-white.png";
 
-import { Menu, Moon, Sun, UserRound, X } from "lucide-react";
-import { useState } from "react";
+import {
+  Menu,
+  Moon,
+  Sun,
+  UserRound,
+  X,
+  ShoppingBag,
+} from "lucide-react";
+
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+
+import { getCart } from "../utils/cart";
 
 import "../styles/Header.css";
 import SideMenu from "./MobileNav";
@@ -20,6 +31,30 @@ export default function Header({
   onToggleTheme,
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [cartCount, setCartCount] = useState(0);
+
+  useEffect(() => {
+    const updateCartCount = () => {
+      const cart = getCart();
+
+      const total = cart.reduce(
+        (sum, item) => sum + item.quantity,
+        0
+      );
+
+      setCartCount(total);
+    };
+
+    updateCartCount();
+
+    window.addEventListener("cartUpdated", updateCartCount);
+    window.addEventListener("storage", updateCartCount);
+
+    return () => {
+      window.removeEventListener("cartUpdated", updateCartCount);
+      window.removeEventListener("storage", updateCartCount);
+    };
+  }, []);
 
   return (
     <header
@@ -36,10 +71,10 @@ export default function Header({
         {menuOpen ? <X /> : <Menu />}
       </button>
 
-      <Link to="/" className="header-logo" aria-label="YŌJU Guitars home">
+      <Link to="/" className="header-logo" aria-label="YŌJŪ Guitars home">
         <img
           src={transparent || darkMode ? whiteLogo : logo}
-          alt="YŌJU Guitars Logo"
+          alt="YŌJŪ Guitars Logo"
           className="header-logo-image"
         />
       </Link>
@@ -54,8 +89,22 @@ export default function Header({
         </button>
 
         <Link to="/account" aria-label="Personal cabinet">
-  <UserRound />
-</Link>
+          <UserRound />
+        </Link>
+
+        <Link
+          to="/cart"
+          className="header-cart-link"
+          aria-label={`Shopping cart${cartCount > 0 ? `, ${cartCount} items` : ""}`}
+        >
+          <ShoppingBag />
+
+          {cartCount > 0 && (
+            <span className="header-cart-count">
+              {cartCount > 99 ? "99+" : cartCount}
+            </span>
+          )}
+        </Link>
       </div>
 
       <SideMenu

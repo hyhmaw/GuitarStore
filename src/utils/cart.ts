@@ -17,6 +17,7 @@ export function getCart(): CartItem[] {
 
 export function addToCart(product: Product): void {
   const cart = getCart();
+
   const existingItem = cart.find(
     (item) => item.product.id === product.id
   );
@@ -28,6 +29,7 @@ export function addToCart(product: Product): void {
   }
 
   localStorage.setItem(CART_KEY, JSON.stringify(cart));
+  notifyCartUpdated();
 }
 
 export function updateCartQuantity(
@@ -53,4 +55,10 @@ export function removeFromCart(productId: number): void {
 
 export function clearCart(): void {
   localStorage.removeItem(CART_KEY);
+  notifyCartUpdated();
 }
+
+function notifyCartUpdated() {
+  window.dispatchEvent(new Event("cartUpdated"));
+}
+
