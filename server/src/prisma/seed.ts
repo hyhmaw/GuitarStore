@@ -61,17 +61,21 @@ type CategorySlug = (typeof categoriesData)[number]['slug'];
 // Для кожного фото вказано, що на ньому зображено (null — звичайний товар категорії),
 // щоб назва товару відповідала картинці.
 const catalogPhotos: Record<CategorySlug, (string | null)[]> = {
-  electric: Array(24).fill(null),
-  bass: Array(4).fill(null),
-  acoustic: Array(3).fill(null),
-  classical: Array(2).fill(null),
-  amp: ['Cabinet', 'Head', 'Combo'],
-  pedal: Array(13).fill(null),
+  electric: Array(42).fill(null),
+  bass: Array(14).fill(null),
+  acoustic: Array(14).fill(null),
+  classical: Array(7).fill(null),
+  amp: ['Cabinet', 'Head', 'Combo', 'Combo', 'Cabinet', 'Combo', 'Combo'],
+  pedal: Array(27).fill(null),
   accessory: [
     'Pick Set', 'Metronome', 'Metronome', 'Digital Tuner', 'Headphones', 'Headphones',
     'Tuning Fork', 'Tuning Fork', 'Capo', 'Pick Set', 'Capo',
+    'Headphones', 'Instrument Cable', 'Music Stand',
   ],
-  strings: ['Piezo Pickup', 'Single Coil Pickup', 'String Set', 'String Set', 'Tuning Machines', 'Humbucker Pickup'],
+  strings: [
+    'Piezo Pickup', 'Single Coil Pickup', 'String Set', 'String Set', 'Tuning Machines', 'Humbucker Pickup',
+    'Single Coil Pickup', 'Bass Pickup', 'Humbucker Pickup', 'Single Coil Pickup', 'Bridge',
+  ],
 };
 
 // ======================================================
@@ -185,16 +189,17 @@ const colors = ['Black', 'White', 'Red', 'Blue', 'Natural', 'Sunburst', 'Purple'
 const woods = ['Mahogany', 'Alder', 'Basswood', 'Maple', 'Ash', 'Walnut', 'Spruce', 'Cedar', 'Rosewood'];
 
 // Скільки згенерувати в кожній категорії (8 власних + 242 = 250).
-// Кількість залежить від кількості фото: одне фото — на 3–5 товарів.
+// Кількість залежить від кількості фото: одне фото — на 1–2 товари
+// (136 різних фото на 250 товарів, фото іноді повторюються).
 const generatedCount: Record<CategorySlug, number> = {
-  electric: 96,
-  bass: 20,
-  acoustic: 15,
-  classical: 8,
+  electric: 74,
+  bass: 24,
+  acoustic: 24,
+  classical: 12,
   amp: 12,
-  pedal: 39,
-  accessory: 33,
-  strings: 19,
+  pedal: 44,
+  accessory: 26,
+  strings: 26,
 };
 
 type Generated = Omit<ProductSeed, 'images' | 'category' | 'isLimited' | 'stockQuantity'>;
