@@ -56,16 +56,22 @@ const categoriesData = [
 
 type CategorySlug = (typeof categoriesData)[number]['slug'];
 
-// Скільки вільних фото кожної категорії лежить у public/products/stock
-const stockPhotoCount: Record<CategorySlug, number> = {
-  electric: 6,
-  acoustic: 7,
-  bass: 6,
-  classical: 6,
-  amp: 6,
-  pedal: 6,
-  accessory: 6,
-  strings: 6,
+// Фото товарів лежать у public/products/catalog: <категорія>-01.webp, -02.webp ...
+// (вільні ліцензії, джерела — у catalog/CREDITS.md).
+// Для кожного фото вказано, що на ньому зображено (null — звичайний товар категорії),
+// щоб назва товару відповідала картинці.
+const catalogPhotos: Record<CategorySlug, (string | null)[]> = {
+  electric: Array(24).fill(null),
+  bass: Array(4).fill(null),
+  acoustic: Array(3).fill(null),
+  classical: Array(2).fill(null),
+  amp: ['Cabinet', 'Head', 'Combo'],
+  pedal: Array(13).fill(null),
+  accessory: [
+    'Pick Set', 'Metronome', 'Metronome', 'Digital Tuner', 'Headphones', 'Headphones',
+    'Tuning Fork', 'Tuning Fork', 'Capo', 'Pick Set', 'Capo',
+  ],
+  strings: ['Piezo Pickup', 'Single Coil Pickup', 'String Set', 'String Set', 'Tuning Machines', 'Humbucker Pickup'],
 };
 
 // ======================================================
@@ -178,21 +184,23 @@ const series = [
 const colors = ['Black', 'White', 'Red', 'Blue', 'Natural', 'Sunburst', 'Purple', 'Green', 'Silver', 'Graphite'];
 const woods = ['Mahogany', 'Alder', 'Basswood', 'Maple', 'Ash', 'Walnut', 'Spruce', 'Cedar', 'Rosewood'];
 
-// Скільки згенерувати в кожній категорії (8 власних + 242 = 250)
+// Скільки згенерувати в кожній категорії (8 власних + 242 = 250).
+// Кількість залежить від кількості фото: одне фото — на 3–5 товарів.
 const generatedCount: Record<CategorySlug, number> = {
-  electric: 50,
-  acoustic: 35,
-  bass: 30,
-  classical: 25,
-  amp: 30,
-  pedal: 30,
-  accessory: 22,
-  strings: 20,
+  electric: 96,
+  bass: 20,
+  acoustic: 15,
+  classical: 8,
+  amp: 12,
+  pedal: 39,
+  accessory: 33,
+  strings: 19,
 };
 
 type Generated = Omit<ProductSeed, 'images' | 'category' | 'isLimited' | 'stockQuantity'>;
 
-const generators: Record<CategorySlug, (s: string) => Generated> = {
+// s — назва серії, kind — що зображено на фото (якщо вказано)
+const generators: Record<CategorySlug, (s: string, kind: string | null) => Generated> = {
   electric: (s) => {
     const shape = pick(['Stratocaster', 'Telecaster', 'Les Paul', 'SG', 'Offset', 'Explorer']);
     const pickups = pick(['Single Coil', 'Humbucker', 'Dual Humbucker', 'HSS', 'SSS', 'P90']);
@@ -234,9 +242,9 @@ const generators: Record<CategorySlug, (s: string) => Generated> = {
       specifications: { size, top: pick(['Solid Cedar', 'Solid Spruce', 'Laminated Spruce']), backAndSides: pick(woods), strings: 'Nylon', color: 'Natural' },
     };
   },
-  amp: (s) => {
+  amp: (s, kind) => {
     const watts = pick([10, 15, 20, 30, 50, 100]);
-    const type = pick(['Combo', 'Head', 'Bass Combo']);
+    const type = kind ?? pick(['Combo', 'Head']);
     return {
       name: `YŌJU ${s} ${watts}W ${type}`,
       description: `${watts}-watt ${type.toLowerCase()} amplifier with clean and drive channels.`,
@@ -253,16 +261,25 @@ const generators: Record<CategorySlug, (s: string) => Generated> = {
       specifications: { effect, bypass: 'True bypass', power: '9V DC', enclosure: 'Aluminium' },
     };
   },
-  accessory: (s) => {
-    const item = pick(['Strap', 'Capo', 'Pick Set', 'Gig Bag', 'Stand', 'Clip Tuner', 'Cable 3m', 'Wall Hanger']);
+  accessory: (s, kind) => {
+    const item = kind ?? 'Pick Set';
     return {
       name: `YŌJU ${s} ${item}`,
-      description: `Durable ${item.toLowerCase()} for everyday playing and touring.`,
+      description: `Reliable ${item.toLowerCase()} for practice, studio and stage.`,
       price: uah(randomInt(2, 40) * 100 - 1),
-      specifications: { type: item, material: pick(['Leather', 'Nylon', 'Steel', 'Celluloid', 'Cotton']), color: pick(colors) },
+      specifications: { type: item, material: pick(['Plastic', 'Steel', 'Aluminium', 'Celluloid']), color: pick(colors) },
     };
   },
-  strings: (s) => {
+  strings: (s, kind) => {
+    if (kind && kind !== 'String Set') {
+      // Запчастини: звукознімачі, кілки
+      return {
+        name: `YŌJU ${s} ${kind}`,
+        description: `Replacement ${kind.toLowerCase()} for electric and acoustic guitars.`,
+        price: uah(randomInt(5, 60) * 100 - 1),
+        specifications: { type: kind, finish: pick(['Chrome', 'Nickel', 'Black', 'Gold']) },
+      };
+    }
     const gauge = pick(['09-42', '10-46', '11-52', '12-53', '45-105']);
     const material = pick(['Nickel Wound', 'Stainless Steel', 'Phosphor Bronze', 'Nylon']);
     return {
@@ -335,13 +352,13 @@ const productSeeds: ProductSeed[] = [...ownProducts];
 
 for (const category of categoriesData) {
   const slug = category.slug;
-  const photos = stockPhotoCount[slug];
+  const photos = catalogPhotos[slug];
   for (let i = 0; i < generatedCount[slug]; i++) {
     const seriesName = series[i % series.length]!;
-    const generated = generators[slug](seriesName);
-    // Кожен товар отримує 2 фото своєї категорії (по колу)
-    const first = (i % photos) + 1;
-    const second = ((i + 1) % photos) + 1;
+    // Фото роздаються по колу, тож сусідні товари в каталозі мають різні фото
+    const photoIndex = i % photos.length;
+    const generated = generators[slug](seriesName, photos[photoIndex]!);
+    const photoFile = `/images/catalog/${slug}-${String(photoIndex + 1).padStart(2, '0')}.webp`;
     // ~10 % товарів закінчились, ~10 % мають лише 1 штуку
     const roll = random();
     const stockQuantity = roll < 0.1 ? 0 : roll < 0.2 ? 1 : randomInt(2, 25);
@@ -352,7 +369,7 @@ for (const category of categoriesData) {
       name: i >= series.length ? `${generated.name} Mk${Math.floor(i / series.length) + 1}` : generated.name,
       stockQuantity,
       isLimited: slug === 'electric' && i % 5 === 0, // кожна 5-та електрогітара — лімітована
-      images: [`/images/stock/${slug}-${first}.jpg`, `/images/stock/${slug}-${second}.jpg`],
+      images: [photoFile],
       category: slug,
     });
   }
