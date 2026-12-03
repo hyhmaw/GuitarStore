@@ -45,37 +45,29 @@ const uah = (hryvnias: number) => hryvnias * 100;
 // slug — коротка назва, за якою підбираються фото категорії
 const categoriesData = [
   { name: 'Electric Guitars', slug: 'electric' },
-  { name: 'Acoustic Guitars', slug: 'acoustic' },
+  { name: 'Single Cut Guitars', slug: 'singlecut' },
+  { name: 'Semi-Hollow Guitars', slug: 'semihollow' },
+  { name: 'Custom Shape Guitars', slug: 'custom' },
   { name: 'Bass Guitars', slug: 'bass' },
+  { name: 'Acoustic Guitars', slug: 'acoustic' },
+  { name: 'Resonator Guitars', slug: 'resonator' },
   { name: 'Classical Guitars', slug: 'classical' },
-  { name: 'Guitar Amplifiers', slug: 'amp' },
-  { name: 'Pedals & Effects', slug: 'pedal' },
-  { name: 'Accessories', slug: 'accessory' },
-  { name: 'Strings & Parts', slug: 'strings' },
 ] as const;
 
 type CategorySlug = (typeof categoriesData)[number]['slug'];
 
 // Фото товарів лежать у public/products/catalog: <категорія>-01.webp, -02.webp ...
 // (вільні ліцензії, джерела — у catalog/CREDITS.md).
-// Для кожного фото вказано, що на ньому зображено (null — звичайний товар категорії),
-// щоб назва товару відповідала картинці.
-const catalogPhotos: Record<CategorySlug, (string | null)[]> = {
-  electric: Array(42).fill(null),
-  bass: Array(14).fill(null),
-  acoustic: Array(14).fill(null),
-  classical: Array(7).fill(null),
-  amp: ['Cabinet', 'Head', 'Combo', 'Combo', 'Cabinet', 'Combo', 'Combo'],
-  pedal: Array(27).fill(null),
-  accessory: [
-    'Pick Set', 'Metronome', 'Metronome', 'Digital Tuner', 'Headphones', 'Headphones',
-    'Tuning Fork', 'Tuning Fork', 'Capo', 'Pick Set', 'Capo',
-    'Headphones', 'Instrument Cable', 'Music Stand',
-  ],
-  strings: [
-    'Piezo Pickup', 'Single Coil Pickup', 'String Set', 'String Set', 'Tuning Machines', 'Humbucker Pickup',
-    'Single Coil Pickup', 'Bass Pickup', 'Humbucker Pickup', 'Single Coil Pickup', 'Bridge',
-  ],
+// Кількість фото в кожній категорії (у магазині лише гітари).
+const catalogPhotos: Record<CategorySlug, number> = {
+  electric: 20,
+  singlecut: 5,
+  semihollow: 6,
+  custom: 12,
+  bass: 14,
+  acoustic: 8,
+  resonator: 4,
+  classical: 8,
 };
 
 // ======================================================
@@ -112,7 +104,7 @@ const ownProducts: ProductSeed[] = [
     isLimited: false,
     specifications: { body: 'Mahogany', neck: 'Maple', pickups: 'Dual Humbucker', bodyShape: 'Les Paul', color: 'Black' },
     images: ['/images/classic_black_1.png', '/images/classic_black_2.png', '/images/classic_black_3.png'],
-    category: 'electric',
+    category: 'singlecut',
   },
   {
     name: 'YŌJU Hush',
@@ -132,7 +124,7 @@ const ownProducts: ProductSeed[] = [
     isLimited: false,
     specifications: { body: 'Basswood', neck: 'Maple', pickups: 'Dual Humbucker', bodyShape: 'Other', color: 'Black' },
     images: ['/images/elektrogitara_1.png', '/images/elektrogitara_2.png', '/images/elektrogitara_3.png', '/images/elektrogitara_4.png'],
-    category: 'electric',
+    category: 'custom',
   },
   {
     name: 'YŌJU Ordinary Black',
@@ -162,7 +154,7 @@ const ownProducts: ProductSeed[] = [
     isLimited: true,
     specifications: { body: 'Mahogany', neck: 'Rosewood', pickups: 'Dual Humbucker', bodyShape: 'Les Paul', color: 'Black' },
     images: ['/images/limit_black_1.png', '/images/limit_black_2.png'],
-    category: 'electric',
+    category: 'singlecut',
   },
   {
     name: 'YŌJU Horns Limited',
@@ -172,7 +164,7 @@ const ownProducts: ProductSeed[] = [
     isLimited: true,
     specifications: { body: 'Mahogany', neck: 'Ebony', pickups: 'High Output Humbucker', bodyShape: 'Other', color: 'Black' },
     images: ['/images/limit_black_horns_1.png', '/images/limit_black_horns_2.png'],
-    category: 'electric',
+    category: 'custom',
   },
 ];
 
@@ -189,33 +181,48 @@ const colors = ['Black', 'White', 'Red', 'Blue', 'Natural', 'Sunburst', 'Purple'
 const woods = ['Mahogany', 'Alder', 'Basswood', 'Maple', 'Ash', 'Walnut', 'Spruce', 'Cedar', 'Rosewood'];
 
 // Скільки згенерувати в кожній категорії (8 власних + 242 = 250).
-// Кількість залежить від кількості фото: одне фото — на 1–2 товари
-// (136 різних фото на 250 товарів, фото іноді повторюються).
+// 77 різних фото гітар на 250 товарів: одне фото — приблизно на 3 товари
+// (різні серії та кольори однієї моделі).
 const generatedCount: Record<CategorySlug, number> = {
-  electric: 74,
-  bass: 24,
-  acoustic: 24,
-  classical: 12,
-  amp: 12,
-  pedal: 44,
-  accessory: 26,
-  strings: 26,
+  electric: 60,
+  singlecut: 16,
+  semihollow: 18,
+  custom: 34,
+  bass: 42,
+  acoustic: 26,
+  resonator: 14,
+  classical: 32,
 };
 
 type Generated = Omit<ProductSeed, 'images' | 'category' | 'isLimited' | 'stockQuantity'>;
 
-// s — назва серії, kind — що зображено на фото (якщо вказано)
-const generators: Record<CategorySlug, (s: string, kind: string | null) => Generated> = {
-  electric: (s) => {
-    const shape = pick(['Stratocaster', 'Telecaster', 'Les Paul', 'SG', 'Offset', 'Explorer']);
-    const pickups = pick(['Single Coil', 'Humbucker', 'Dual Humbucker', 'HSS', 'SSS', 'P90']);
-    const color = pick(colors);
-    const body = pick(woods);
+// s — назва серії
+function electricGuitar(s: string, shapes: string[], kind: string): Generated {
+  const shape = pick(shapes);
+  const pickups = pick(['Single Coil', 'Humbucker', 'Dual Humbucker', 'HSS', 'SSS', 'P90']);
+  const color = pick(colors);
+  const body = pick(woods);
+  return {
+    name: `YŌJU ${s} ${shape}`,
+    description: `${color} ${kind} with a ${body.toLowerCase()} body and ${pickups.toLowerCase()} pickups.`,
+    price: uah(randomInt(60, 450) * 100 - 1),
+    specifications: { bodyShape: shape, body, neck: pick(['Maple', 'Mahogany', 'Roasted Maple']), pickups, color, frets: String(pick([22, 24])) },
+  };
+}
+
+const generators: Record<CategorySlug, (s: string) => Generated> = {
+  electric: (s) => electricGuitar(s, ['Stratocaster', 'Telecaster', 'Offset', 'Superstrat'], 'electric guitar'),
+  singlecut: (s) => electricGuitar(s, ['Single Cut', 'Les Paul'], 'single cut electric guitar'),
+  semihollow: (s) => electricGuitar(s, ['Semi-Hollow', 'Hollow Body', 'Archtop'], 'semi-hollow guitar'),
+  custom: (s) => electricGuitar(s, ['Flying V', 'Explorer', 'Firebird', 'Headless', 'Custom'], 'custom shape electric guitar'),
+  bass: (s) => {
+    const strings = pick(['4', '5']);
+    const pickups = pick(['P', 'J', 'PJ', 'Dual Humbucker']);
     return {
-      name: `YŌJU ${s} ${shape}`,
-      description: `${color} electric guitar with a ${body.toLowerCase()} body and ${pickups.toLowerCase()} pickups.`,
-      price: uah(randomInt(60, 450) * 100 - 1),
-      specifications: { bodyShape: shape, body, neck: pick(['Maple', 'Mahogany', 'Roasted Maple']), pickups, color, frets: String(pick([22, 24])) },
+      name: `YŌJU ${s} Bass ${strings}`,
+      description: `${strings}-string bass guitar with ${pickups} pickups and a tight, punchy low end.`,
+      price: uah(randomInt(70, 400) * 100 - 1),
+      specifications: { strings, pickups, body: pick(woods), scale: pick(['34"', '35"']), color: pick(colors) },
     };
   },
   acoustic: (s) => {
@@ -228,14 +235,14 @@ const generators: Record<CategorySlug, (s: string, kind: string | null) => Gener
       specifications: { bodyShape: shape, top, backAndSides: pick(woods), electronics: pick(['None', 'Piezo pickup with tuner']), color: pick(['Natural', 'Sunburst', 'Black']) },
     };
   },
-  bass: (s) => {
-    const strings = pick(['4', '5']);
-    const pickups = pick(['P', 'J', 'PJ', 'Dual Humbucker']);
+  resonator: (s) => {
+    const body = pick(['Steel', 'Brass', 'Wood']);
+    const cone = pick(['Single Cone', 'Tricone', 'Biscuit']);
     return {
-      name: `YŌJU ${s} Bass ${strings}`,
-      description: `${strings}-string bass guitar with ${pickups} pickups and a tight, punchy low end.`,
-      price: uah(randomInt(70, 400) * 100 - 1),
-      specifications: { strings, pickups, body: pick(woods), scale: pick(['34"', '35"']), color: pick(colors) },
+      name: `YŌJU ${s} Resonator`,
+      description: `${body.toLowerCase()} body resonator guitar with a ${cone.toLowerCase()} for a loud, bright blues sound.`,
+      price: uah(randomInt(80, 400) * 100 - 1),
+      specifications: { body, cone, neck: pick(['Mahogany', 'Maple']), color: pick(['Nickel', 'Natural', 'Sunburst']) },
     };
   },
   classical: (s) => {
@@ -245,53 +252,6 @@ const generators: Record<CategorySlug, (s: string, kind: string | null) => Gener
       description: `Classical nylon-string guitar, size ${size}, ideal for study and fingerstyle.`,
       price: uah(randomInt(25, 250) * 100 - 1),
       specifications: { size, top: pick(['Solid Cedar', 'Solid Spruce', 'Laminated Spruce']), backAndSides: pick(woods), strings: 'Nylon', color: 'Natural' },
-    };
-  },
-  amp: (s, kind) => {
-    const watts = pick([10, 15, 20, 30, 50, 100]);
-    const type = kind ?? pick(['Combo', 'Head']);
-    return {
-      name: `YŌJU ${s} ${watts}W ${type}`,
-      description: `${watts}-watt ${type.toLowerCase()} amplifier with clean and drive channels.`,
-      price: uah(randomInt(30, 600) * 100 - 1),
-      specifications: { power: `${watts} W`, type, technology: pick(['Solid State', 'Tube', 'Modeling']), speaker: pick(['8"', '10"', '12"', '2x12"']) },
-    };
-  },
-  pedal: (s) => {
-    const effect = pick(['Overdrive', 'Distortion', 'Fuzz', 'Delay', 'Reverb', 'Chorus', 'Compressor', 'Tuner']);
-    return {
-      name: `YŌJU ${s} ${effect}`,
-      description: `${effect} effects pedal with true bypass and a rugged metal enclosure.`,
-      price: uah(randomInt(15, 120) * 100 - 1),
-      specifications: { effect, bypass: 'True bypass', power: '9V DC', enclosure: 'Aluminium' },
-    };
-  },
-  accessory: (s, kind) => {
-    const item = kind ?? 'Pick Set';
-    return {
-      name: `YŌJU ${s} ${item}`,
-      description: `Reliable ${item.toLowerCase()} for practice, studio and stage.`,
-      price: uah(randomInt(2, 40) * 100 - 1),
-      specifications: { type: item, material: pick(['Plastic', 'Steel', 'Aluminium', 'Celluloid']), color: pick(colors) },
-    };
-  },
-  strings: (s, kind) => {
-    if (kind && kind !== 'String Set') {
-      // Запчастини: звукознімачі, кілки
-      return {
-        name: `YŌJU ${s} ${kind}`,
-        description: `Replacement ${kind.toLowerCase()} for electric and acoustic guitars.`,
-        price: uah(randomInt(5, 60) * 100 - 1),
-        specifications: { type: kind, finish: pick(['Chrome', 'Nickel', 'Black', 'Gold']) },
-      };
-    }
-    const gauge = pick(['09-42', '10-46', '11-52', '12-53', '45-105']);
-    const material = pick(['Nickel Wound', 'Stainless Steel', 'Phosphor Bronze', 'Nylon']);
-    return {
-      name: `YŌJU ${s} ${material} ${gauge}`,
-      description: `${material} string set, gauge ${gauge}, with a bright and long-lasting tone.`,
-      price: uah(randomInt(3, 15) * 100 - 1),
-      specifications: { gauge, material, coating: pick(['None', 'Coated']) },
     };
   },
 };
@@ -361,8 +321,8 @@ for (const category of categoriesData) {
   for (let i = 0; i < generatedCount[slug]; i++) {
     const seriesName = series[i % series.length]!;
     // Фото роздаються по колу, тож сусідні товари в каталозі мають різні фото
-    const photoIndex = i % photos.length;
-    const generated = generators[slug](seriesName, photos[photoIndex]!);
+    const photoIndex = i % photos;
+    const generated = generators[slug](seriesName);
     const photoFile = `/images/catalog/${slug}-${String(photoIndex + 1).padStart(2, '0')}.webp`;
     // ~10 % товарів закінчились, ~10 % мають лише 1 штуку
     const roll = random();
@@ -373,7 +333,7 @@ for (const category of categoriesData) {
       // Номер серії, щоб назви не повторювались
       name: i >= series.length ? `${generated.name} Mk${Math.floor(i / series.length) + 1}` : generated.name,
       stockQuantity,
-      isLimited: slug === 'electric' && i % 5 === 0, // кожна 5-та електрогітара — лімітована
+      isLimited: slug !== 'classical' && slug !== 'acoustic' && i % 6 === 0, // частина гітар — лімітовані серії
       images: [photoFile],
       category: slug,
     });
