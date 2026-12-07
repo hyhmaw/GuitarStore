@@ -1,0 +1,451 @@
+[
+  {
+    "id": "dropConstraint.reviews.reviews_user_id_product_id_key",
+    "label": "Drop constraint \"reviews_user_id_product_id_key\" on \"reviews\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "reviews_user_id_product_id_key",
+        "table": "reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"reviews_user_id_product_id_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "reviews_user_id_product_id_key",
+          "public",
+          "\"public\".\"reviews\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"reviews_user_id_product_id_key\" on \"reviews\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"reviews_user_id_product_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"reviews\" DROP CONSTRAINT \"reviews_user_id_product_id_key\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"reviews_user_id_product_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "reviews_user_id_product_id_key",
+          "public",
+          "\"public\".\"reviews\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"reviews_user_id_product_id_key\" on \"reviews\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "alterType.orders.created_at",
+    "label": "Alter type of \"orders\".\"created_at\" to timestamptz(3)",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "created_at",
+        "table": "orders"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"created_at\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "orders",
+          "created_at"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"created_at\" on \"orders\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"created_at\" to timestamptz(3)",
+        "sql": "ALTER TABLE \"public\".\"orders\" ALTER COLUMN \"created_at\" TYPE timestamptz(3) USING \"created_at\"::timestamptz(3)",
+        "meta": {
+          "convertedColumn": {
+            "table": "orders",
+            "column": "created_at",
+            "by": "conversion"
+          }
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"created_at\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "orders",
+          "created_at",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.orders.updated_at",
+    "label": "Alter type of \"orders\".\"updated_at\" to timestamptz(3)",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "updated_at",
+        "table": "orders"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"updated_at\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "orders",
+          "updated_at"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"updated_at\" on \"orders\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"updated_at\" to timestamptz(3)",
+        "sql": "ALTER TABLE \"public\".\"orders\" ALTER COLUMN \"updated_at\" TYPE timestamptz(3) USING \"updated_at\"::timestamptz(3)",
+        "meta": {
+          "convertedColumn": {
+            "table": "orders",
+            "column": "updated_at",
+            "by": "conversion"
+          }
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"updated_at\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "orders",
+          "updated_at",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.product_tags.added_at",
+    "label": "Alter type of \"product_tags\".\"added_at\" to timestamptz(3)",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "added_at",
+        "table": "product_tags"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"added_at\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "product_tags",
+          "added_at"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"added_at\" on \"product_tags\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"added_at\" to timestamptz(3)",
+        "sql": "ALTER TABLE \"public\".\"product_tags\" ALTER COLUMN \"added_at\" TYPE timestamptz(3) USING \"added_at\"::timestamptz(3)",
+        "meta": {
+          "convertedColumn": {
+            "table": "product_tags",
+            "column": "added_at",
+            "by": "conversion"
+          }
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"added_at\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "product_tags",
+          "added_at",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.products.created_at",
+    "label": "Alter type of \"products\".\"created_at\" to timestamptz(3)",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "created_at",
+        "table": "products"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"created_at\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "products",
+          "created_at"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"created_at\" on \"products\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"created_at\" to timestamptz(3)",
+        "sql": "ALTER TABLE \"public\".\"products\" ALTER COLUMN \"created_at\" TYPE timestamptz(3) USING \"created_at\"::timestamptz(3)",
+        "meta": {
+          "convertedColumn": {
+            "table": "products",
+            "column": "created_at",
+            "by": "conversion"
+          }
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"created_at\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "products",
+          "created_at",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.products.updated_at",
+    "label": "Alter type of \"products\".\"updated_at\" to timestamptz(3)",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "updated_at",
+        "table": "products"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"updated_at\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "products",
+          "updated_at"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"updated_at\" on \"products\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"updated_at\" to timestamptz(3)",
+        "sql": "ALTER TABLE \"public\".\"products\" ALTER COLUMN \"updated_at\" TYPE timestamptz(3) USING \"updated_at\"::timestamptz(3)",
+        "meta": {
+          "convertedColumn": {
+            "table": "products",
+            "column": "updated_at",
+            "by": "conversion"
+          }
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"updated_at\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "products",
+          "updated_at",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.reviews.created_at",
+    "label": "Alter type of \"reviews\".\"created_at\" to timestamptz(3)",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "created_at",
+        "table": "reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"created_at\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "reviews",
+          "created_at"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"created_at\" on \"reviews\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"created_at\" to timestamptz(3)",
+        "sql": "ALTER TABLE \"public\".\"reviews\" ALTER COLUMN \"created_at\" TYPE timestamptz(3) USING \"created_at\"::timestamptz(3)",
+        "meta": {
+          "convertedColumn": {
+            "table": "reviews",
+            "column": "created_at",
+            "by": "conversion"
+          }
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"created_at\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "reviews",
+          "created_at",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.users.created_at",
+    "label": "Alter type of \"users\".\"created_at\" to timestamptz(3)",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "created_at",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"created_at\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "created_at"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"created_at\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"created_at\" to timestamptz(3)",
+        "sql": "ALTER TABLE \"public\".\"users\" ALTER COLUMN \"created_at\" TYPE timestamptz(3) USING \"created_at\"::timestamptz(3)",
+        "meta": {
+          "convertedColumn": {
+            "table": "users",
+            "column": "created_at",
+            "by": "conversion"
+          }
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"created_at\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "created_at",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  }
+]

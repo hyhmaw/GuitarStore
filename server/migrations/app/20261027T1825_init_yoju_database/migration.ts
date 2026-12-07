@@ -4,7 +4,7 @@ import endContract from '../../snapshots/6ec0e2f33abbff93db86ac3c8a27a0b3a0324c7
 import type { Contract as Start } from '../../snapshots/a51b4833fdaffe730572670ccc27dd89af7e0726ab3de7f428d21702d687cc15/contract';
 import startContract from '../../snapshots/a51b4833fdaffe730572670ccc27dd89af7e0726ab3de7f428d21702d687cc15/contract.json' with { type: 'json' };
 import {
-  Migration,
+  Migration as PostgresMigration,
   MigrationCLI,
   col,
   fn,
@@ -13,11 +13,11 @@ import {
   sql,
 } from '@prisma/orm-postgres/migration';
 
-export default class M extends Migration<Start, End> {
+export default class M extends PostgresMigration<Start, End> {
   override readonly startContractJson = startContract;
   override readonly endContractJson = endContract;
 
-  override get operations() {
+  override get operations(): PostgresMigration<Start, End>['operations'] {
     return [
       this.dropTable({ schema: 'public', table: 'Post' }),
       this.dropTable({ schema: 'public', table: 'User' }),

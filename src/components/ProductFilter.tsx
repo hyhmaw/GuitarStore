@@ -1,22 +1,83 @@
 
 import { useState } from "react";
+import type { Product } from "../types/product";
+import type { ReactNode } from "react";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import "../styles/ProductFilter.css";
 
-const filterOptions = {
-  bodyShape: ["Stratocaster", "Telecaster", "Les Paul", "SG", "Other"],
-  color: ["Black", "White", "Red", "Blue", "Natural", "Sunburst"],
-  availability: ["In stock", "Out of stock"],
+export type FilterValues = {
+  categories: number[];
+  shapes: string[];
+  colors: string[];
+  availability: string[];
+  minPrice: string;
+  maxPrice: string;
 };
 
-export default function ProductFilters() {
+type ProductFiltersProps = {
+  products: Product[];
+  onFiltersChange: (filters: FilterValues) => void;
+};
+
+export default function ProductFilters({
+  products,
+  onFiltersChange,
+}: ProductFiltersProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [openSections, setOpenSections] = useState<string[]>([]);
+
+  const [selectedCategories, setSelectedCategories] = useState<number[]>([]);
   const [selectedShapes, setSelectedShapes] = useState<string[]>([]);
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
   const [selectedAvailability, setSelectedAvailability] = useState<string[]>([]);
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
+
+  const categories = Array.from(
+    new Map(
+      products.map((product) => [
+        product.categoryId,
+        {
+          id: product.categoryId,
+          name: product.category?.name ?? `Category ${product.categoryId}`,
+        },
+      ])
+    ).values()
+  ).sort((a, b) => a.name.localeCompare(b.name));
+
+  const shapes = [
+    ...new Set(
+      products
+        .map((product) => product.specifications?.bodyShape)
+        .filter((value): value is string => Boolean(value))
+    ),
+  ].sort();
+
+  const colors = [
+    ...new Set(
+      products
+        .map((product) => product.specifications?.color)
+        .filter((value): value is string => Boolean(value))
+    ),
+  ].sort();
+
+  const notifyFilters = (
+    categories: number[],
+    shapes: string[],
+    colors: string[],
+    availability: string[],
+    min: string,
+    max: string
+  ) => {
+    onFiltersChange({
+      categories,
+      shapes,
+      colors,
+      availability,
+      minPrice: min,
+      maxPrice: max,
+    });
+  };
 
   const toggleSection = (section: string) => {
     setOpenSections((prev) =>
@@ -26,40 +87,63 @@ export default function ProductFilters() {
     );
   };
 
-  const toggleOption = (
-    value: string,
-    selected: string[],
-    setSelected: (value: string[]) => void
+  const toggleValue = <T,>(
+    value: T,
+    selected: T[],
+    setSelected: (value: T[]) => void,
+    key: "categories" | "shapes" | "colors" | "availability"
   ) => {
-    setSelected(
-      selected.includes(value)
-        ? selected.filter((item) => item !== value)
-        : [...selected, value]
+    const next = selected.includes(value)
+      ? selected.filter((item) => item !== value)
+      : [...selected, value];
+
+    setSelected(next);
+
+    notifyFilters(
+      key === "categories" ? (next as number[]) : selectedCategories,
+      key === "shapes" ? (next as string[]) : selectedShapes,
+      key === "colors" ? (next as string[]) : selectedColors,
+      key === "availability" ? (next as string[]) : selectedAvailability,
+      minPrice,
+      maxPrice
     );
   };
 
   const clearFilters = () => {
+    setSelectedCategories([]);
     setSelectedShapes([]);
     setSelectedColors([]);
     setSelectedAvailability([]);
     setMinPrice("");
     setMaxPrice("");
+
+    onFiltersChange({
+      categories: [],
+      shapes: [],
+      colors: [],
+      availability: [],
+      minPrice: "",
+      maxPrice: "",
+    });
   };
 
-  const renderOptions = (
-    options: string[],
-    selected: string[],
-    setSelected: (value: string[]) => void
+  const renderOptions = <T,>(
+    options: { value: T; label: string }[],
+    selected: T[],
+    setSelected: (value: T[]) => void,
+    key: "categories" | "shapes" | "colors" | "availability"
   ) => (
     <div className="filter-options">
       {options.map((option) => (
-        <label className="filter-option" key={option}>
+        <label className="filter-option" key={String(option.value)}>
           <input
             type="checkbox"
-            checked={selected.includes(option)}
-            onChange={() => toggleOption(option, selected, setSelected)}
+            checked={selected.includes(option.value)}
+            onChange={() =>
+              toggleValue(option.value, selected, setSelected, key)
+            }
           />
-          <span>{option}</span>
+          <span>{option.label}</span>
         </label>
       ))}
     </div>
@@ -68,7 +152,7 @@ export default function ProductFilters() {
   const renderSection = (
     title: string,
     key: string,
-    content: React.ReactNode
+    content: ReactNode
   ) => (
     <div className="filter-section">
       <button
@@ -79,7 +163,11 @@ export default function ProductFilters() {
         <span>{title}</span>
         <ChevronDown
           size={16}
-          className={openSections.includes(key) ? "filter-chevron open" : "filter-chevron"}
+          className={
+            openSections.includes(key)
+              ? "filter-chevron open"
+              : "filter-chevron"
+          }
         />
       </button>
 
@@ -114,6 +202,20 @@ export default function ProductFilters() {
           </div>
 
           {renderSection(
+            "CATEGORY",
+            "category",
+            renderOptions(
+              categories.map((category) => ({
+                value: category.id,
+                label: category.name,
+              })),
+              selectedCategories,
+              setSelectedCategories,
+              "categories"
+            )
+          )}
+
+          {renderSection(
             "PRICE",
             "price",
             <div className="price-inputs">
@@ -122,7 +224,18 @@ export default function ProductFilters() {
                 min="0"
                 placeholder="MIN"
                 value={minPrice}
-                onChange={(e) => setMinPrice(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setMinPrice(value);
+                  notifyFilters(
+                    selectedCategories,
+                    selectedShapes,
+                    selectedColors,
+                    selectedAvailability,
+                    value,
+                    maxPrice
+                  );
+                }}
               />
               <span>—</span>
               <input
@@ -130,30 +243,57 @@ export default function ProductFilters() {
                 min="0"
                 placeholder="MAX"
                 value={maxPrice}
-                onChange={(e) => setMaxPrice(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setMaxPrice(value);
+                  notifyFilters(
+                    selectedCategories,
+                    selectedShapes,
+                    selectedColors,
+                    selectedAvailability,
+                    minPrice,
+                    value
+                  );
+                }}
               />
             </div>
           )}
 
-          {renderSection(
-            "BODY SHAPE",
-            "shape",
-            renderOptions(filterOptions.bodyShape, selectedShapes, setSelectedShapes)
-          )}
+          {shapes.length > 0 &&
+            renderSection(
+              "BODY SHAPE",
+              "shape",
+              renderOptions(
+                shapes.map((shape) => ({ value: shape, label: shape })),
+                selectedShapes,
+                setSelectedShapes,
+                "shapes"
+              )
+            )}
 
-          {renderSection(
-            "COLOR",
-            "color",
-            renderOptions(filterOptions.color, selectedColors, setSelectedColors)
-          )}
+          {colors.length > 0 &&
+            renderSection(
+              "COLOR",
+              "color",
+              renderOptions(
+                colors.map((color) => ({ value: color, label: color })),
+                selectedColors,
+                setSelectedColors,
+                "colors"
+              )
+            )}
 
           {renderSection(
             "AVAILABILITY",
             "availability",
             renderOptions(
-              filterOptions.availability,
+              [
+                { value: "In stock", label: "In stock" },
+                { value: "Out of stock", label: "Out of stock" },
+              ],
               selectedAvailability,
-              setSelectedAvailability
+              setSelectedAvailability,
+              "availability"
             )
           )}
         </div>

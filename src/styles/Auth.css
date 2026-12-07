@@ -491,3 +491,10 @@
   line-height: 1.4;
   font-weight: 400;
 }
+
+.recovery-message {
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+  margin-top: 12px;
+}

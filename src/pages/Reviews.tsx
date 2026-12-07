@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import type { Product as ProductType } from "../components/ProductCard";
+import type { Product as ProductType } from "../types/product";
 import { getProducts } from "../services/productService";
 import { getCurrentUser } from "../utils/auth";
 import "../styles/Reviews.css";

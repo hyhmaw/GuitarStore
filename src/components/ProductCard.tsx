@@ -1,22 +1,16 @@
 
 import { useState } from "react";
 import type { TouchEvent } from "react";
+import { Link } from "react-router-dom";
+import type { Product } from "../types/product";
 import "../styles/ProductCard.css";
-
-export type Product = {
-  id: number;
-  name: string;
-  price: number;
-  images: string[];
-  isLimited: boolean;
-};
 
 type ProductCardProps = {
   product: Product;
 };
 
 export default function ProductCard({ product }: ProductCardProps) {
-  const { name, price, images } = product;
+  const { id, name, price, images } = product;
   const [activeImage, setActiveImage] = useState(0);
 
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
@@ -57,11 +51,13 @@ export default function ProductCard({ product }: ProductCardProps) {
         onTouchEnd={handleTouchEnd}
       >
         {images.length > 0 && (
-          <img
-            src={images[activeImage]}
-            alt={name}
-            draggable="false"
-          />
+          <Link to={`/product/${id}`}>
+            <img
+              src={images[activeImage]}
+              alt={name}
+              draggable="false"
+            />
+          </Link>
         )}
 
         {images.length > 1 && (
@@ -77,7 +73,11 @@ export default function ProductCard({ product }: ProductCardProps) {
       </div>
 
       <div className="product-card-info">
-        <h3>{name}</h3>
+        <h3>
+          <Link to={`/product/${id}`} className="product-card-title">
+            {name}
+          </Link>
+        </h3>
         <p>{(price / 100).toLocaleString("en-US")} €</p>
       </div>
     </article>

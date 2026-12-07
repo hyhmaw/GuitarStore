@@ -1,8 +1,15 @@
-import { useEffect, useState } from "react";
-import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 
-import type { Product as ProductType } from "../components/ProductCard";
-import { getProducts } from "../services/productService";
+import ProductSkeleton from "../components/ProductSkeleton";
+import { useEffect, useState } from "react";
+import {
+  Link,
+  useLocation,
+  useParams,
+  useNavigate,
+} from "react-router-dom";
+
+import type { Product as ProductType } from "../types/product";
+import { getProductById } from "../services/productService";
 import { addToCart } from "../utils/cart";
 
 import CartNotification, {
@@ -17,50 +24,73 @@ export default function Product() {
   const navigate = useNavigate();
 
   const [product, setProduct] = useState<ProductType | null>(null);
-  const [loading, setLoading] = useState(true);
+ const [loading, setLoading] = useState(Boolean(id));
   const [error, setError] = useState("");
+
   const [notification, setNotification] =
     useState<CartNotificationProduct | null>(null);
+
+  const productId = Number(id);
+
+  const isValidId =
+    Boolean(id) && Number.isInteger(productId) && productId > 0;
 
   const from = (location.state as { from?: string } | null)?.from;
   const backPath = from === "/limited" ? "/limited" : "/catalog";
 
-  useEffect(() => {
-    getProducts()
-      .then((products) => {
-        const foundProduct = products.find(
-          (item) => item.id === Number(id)
-        );
+  
+useEffect(() => {
+  if (!isValidId) return;
 
-        if (!foundProduct) {
-          setError("Product not found.");
-          return;
-        }
+  let cancelled = false;
 
-        setProduct(foundProduct);
-      })
-      .catch(() => {
+  getProductById(productId)
+    .then((data) => {
+      if (!cancelled) {
+        setProduct(data);
+        setError("");
+      }
+    })
+    .catch(() => {
+      if (!cancelled) {
         setError("Unable to load product. Please try again later.");
-      })
-      .finally(() => {
+      }
+    })
+    .finally(() => {
+      if (!cancelled) {
         setLoading(false);
-      });
-  }, [id]);
+      }
+    });
+
+  return () => {
+    cancelled = true;
+  };
+}, [productId, isValidId]);
+
 
   const handleAddToCart = () => {
-    if (!product) return;
+    if (!product || product.stockQuantity <= 0) return;
 
     addToCart(product);
 
     setNotification({
       name: product.name,
       price: product.price,
-      image: product.images[0],
+      image: product.images[0] ?? "",
     });
   };
 
+  if (!isValidId) {
+    return (
+      <main className="product-page">
+        <p>Product not found.</p>
+        <Link to="/catalog">BACK TO CATALOG</Link>
+      </main>
+    );
+  }
+
   if (loading) {
-    return <main className="product-page">Loading...</main>;
+    return <ProductSkeleton />;
   }
 
   if (error || !product) {
@@ -79,13 +109,23 @@ export default function Product() {
           ← BACK TO CATALOG
         </Link>
 
-        <Link
-          to="/reviews"
-          state={{ productId: product.id }}
-          className="product-reviews-link"
-        >
-          REVIEWS →
-        </Link>
+        <div className="product-navigation-right">
+          {product.isLimited && (
+            <span className="product-limited-stock">
+              {product.stockQuantity > 0
+                ? `${product.stockQuantity} LEFT`
+                : "SOLD OUT"}
+            </span>
+          )}
+
+          <Link
+            to="/reviews"
+            state={{ productId: product.id }}
+            className="product-reviews-link"
+          >
+            REVIEWS →
+          </Link>
+        </div>
       </nav>
 
       <section className="product-main">
@@ -115,7 +155,7 @@ export default function Product() {
           <h1>{product.name}</h1>
 
           <p className="product-price">
-            {product.price.toLocaleString("en-US")} €
+            {(product.price / 100).toLocaleString("uk-UA")} ₴
           </p>
 
           {product.isLimited && (
@@ -125,18 +165,45 @@ export default function Product() {
           )}
 
           <p className="product-description">
-            Product description will be displayed here.
+            {product.description}
+          </p>
+
+          <p className="product-stock">
+            {product.stockQuantity > 0
+              ? `IN STOCK: ${product.stockQuantity}`
+              : "OUT OF STOCK"}
           </p>
 
           <button
             className="product-add-button"
             type="button"
             onClick={handleAddToCart}
+            disabled={product.stockQuantity <= 0}
           >
-            ADD TO CART
+            {product.stockQuantity > 0
+              ? "ADD TO CART"
+              : "OUT OF STOCK"}
           </button>
         </div>
       </section>
+
+      {product.specifications &&
+        Object.keys(product.specifications).length > 0 && (
+          <section className="product-specifications">
+            <h2>SPECIFICATIONS</h2>
+
+            <dl>
+              {Object.entries(product.specifications).map(
+                ([key, value]) => (
+                  <div key={key}>
+                    <dt>{key}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                )
+              )}
+            </dl>
+          </section>
+        )}
 
       <CartNotification
         product={notification}

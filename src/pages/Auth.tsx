@@ -1,8 +1,8 @@
 
 import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-
 import { registerUser, loginUser } from "../utils/auth";
+import { requestPasswordReset } from "../services/passwordRecovery";
 import { ArrowLeft, Eye, EyeOff, Plus, UserRound } from "lucide-react";
 import "../styles/Auth.css";
 
@@ -40,8 +40,13 @@ export default function Auth() {
   const [cardExpiry, setCardExpiry] = useState("");
   const [cardHolder, setCardHolder] = useState("");
 
-  const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({});
+  const [touched, setTouched] = useState<
+    Partial<Record<FieldName, boolean>>
+  >({});
   const [error, setError] = useState("");
+  const [forgotMessage, setForgotMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSendingRecovery, setIsSendingRecovery] = useState(false);
 
   const isRegister = mode === "register";
 
@@ -49,7 +54,9 @@ export default function Auth() {
     switch (field) {
       case "name":
         if (!name.trim()) return "Please enter your name.";
-        if (name.trim().length < 2) return "Name must contain at least 2 characters.";
+        if (name.trim().length < 2) {
+          return "Name must contain at least 2 characters.";
+        }
         return "";
 
       case "email":
@@ -60,7 +67,10 @@ export default function Auth() {
         return "";
 
       case "phone":
-        if (phone.trim() && !/^\+?[0-9\s()-]{7,20}$/.test(phone.trim())) {
+        if (
+          phone.trim() &&
+          !/^\+?[0-9\s()-]{7,20}$/.test(phone.trim())
+        ) {
           return "Please enter a valid phone number.";
         }
         return "";
@@ -74,7 +84,9 @@ export default function Auth() {
 
       case "confirmPassword":
         if (!confirmPassword) return "Please confirm your password.";
-        if (password !== confirmPassword) return "Passwords do not match.";
+        if (password !== confirmPassword) {
+          return "Passwords do not match.";
+        }
         return "";
 
       case "cardHolder":
@@ -84,13 +96,19 @@ export default function Auth() {
         return "";
 
       case "cardNumber":
-        if (cardExpanded && cardNumber.replace(/\s/g, "").length !== 16) {
+        if (
+          cardExpanded &&
+          cardNumber.replace(/\s/g, "").length !== 16
+        ) {
           return "Card number must contain 16 digits.";
         }
         return "";
 
       case "cardExpiry": {
-        if (!cardExpanded || !cardExpiry) return "Please enter the expiry date.";
+        if (!cardExpanded || !cardExpiry) {
+          return "Please enter the expiry date.";
+        }
+
         if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(cardExpiry)) {
           return "Please enter a valid date (MM/YY).";
         }
@@ -106,6 +124,7 @@ export default function Auth() {
         ) {
           return "This card has expired.";
         }
+
         return "";
       }
 
@@ -123,7 +142,7 @@ export default function Auth() {
   };
 
   const handleAvatarChange = (
-    event: React.ChangeEvent<HTMLInputElement>,
+    event: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = event.target.files?.[0];
 
@@ -150,9 +169,15 @@ export default function Auth() {
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault();
+
+    if (isSubmitting) return;
+
     setError("");
+    setForgotMessage("");
 
     const fieldsToCheck: FieldName[] = isRegister
       ? ["name", "email", "phone", "password", "confirmPassword"]
@@ -171,45 +196,95 @@ export default function Auth() {
     setTouched((prev) => ({ ...prev, ...newTouched }));
 
     const hasErrors = fieldsToCheck.some(
-      (field) => validateField(field) !== "",
+      (field) => validateField(field) !== ""
     );
 
     if (hasErrors) return;
 
-    // BACKEND PLACEHOLDER
-    // Registration/login API will be connected here.
+    setIsSubmitting(true);
 
-  if (isRegister) {
-  const newUser = {
-    id: crypto.randomUUID(),
-    name: name.trim(),
-    email: email.trim().toLowerCase(),
-    phone: phone.trim() || undefined,
-    avatar: avatar || undefined,
+    try {
+      let authenticatedUser;
+
+      if (isRegister) {
+        const newUser = {
+          id: crypto.randomUUID(),
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          phone: phone.trim() || undefined,
+          avatar: avatar || undefined,
+        };
+
+        authenticatedUser = await registerUser(newUser, password);
+      } else {
+        authenticatedUser = await loginUser(
+          email.trim().toLowerCase(),
+          password
+        );
+      }
+
+      switch (authenticatedUser.role) {
+        case "administrator":
+          navigate("/admin", { replace: true });
+          break;
+
+        case "manager":
+          navigate("/manager", { replace: true });
+          break;
+
+        case "customer":
+        default:
+          navigate("/account", { replace: true });
+          break;
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const success = registerUser(newUser, password);
+  const handleForgotPassword = async () => {
+    setError("");
+    setForgotMessage("");
 
-  if (!success) {
-    setError("An account with this email already exists.");
-    return;
-  }
+    const emailError = validateField("email");
 
-  navigate("/account", { replace: true });
-} else {
-  const success = loginUser(email.trim(), password);
+    if (emailError) {
+      setError(emailError);
+      markTouched("email");
+      return;
+    }
 
-  if (!success) {
-    setError("Incorrect email or password.");
-    return;
-  }
+    if (isSendingRecovery) return;
 
-  navigate("/account", { replace: true });
-}
-};
+    setIsSendingRecovery(true);
+
+    try {
+      const result = await requestPasswordReset(
+        email.trim().toLowerCase()
+      );
+
+      setForgotMessage(result.message);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not send the recovery email."
+      );
+    } finally {
+      setIsSendingRecovery(false);
+    }
+  };
+
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
     setError("");
+    setForgotMessage("");
     setTouched({});
     setShowPassword(false);
   };
@@ -255,7 +330,11 @@ export default function Auth() {
             </button>
           </div>
 
-          <form className="auth-form" onSubmit={handleSubmit} noValidate>
+          <form
+            className="auth-form"
+            onSubmit={handleSubmit}
+            noValidate
+          >
             {isRegister && (
               <>
                 <div className="auth-avatar-upload">
@@ -301,7 +380,9 @@ export default function Auth() {
                     onBlur={() => markTouched("name")}
                   />
                   {getFieldError("name") && (
-                    <p className="auth-field-error">{getFieldError("name")}</p>
+                    <p className="auth-field-error">
+                      {getFieldError("name")}
+                    </p>
                   )}
                 </div>
               </>
@@ -318,11 +399,15 @@ export default function Auth() {
                 onChange={(e) => {
                   setEmail(e.target.value);
                   markTouched("email");
+                  setForgotMessage("");
+                  setError("");
                 }}
                 onBlur={() => markTouched("email")}
               />
               {getFieldError("email") && (
-                <p className="auth-field-error">{getFieldError("email")}</p>
+                <p className="auth-field-error">
+                  {getFieldError("email")}
+                </p>
               )}
             </div>
 
@@ -342,7 +427,9 @@ export default function Auth() {
                   onBlur={() => markTouched("phone")}
                 />
                 {getFieldError("phone") && (
-                  <p className="auth-field-error">{getFieldError("phone")}</p>
+                  <p className="auth-field-error">
+                    {getFieldError("phone")}
+                  </p>
                 )}
               </div>
             )}
@@ -362,7 +449,9 @@ export default function Auth() {
                   onChange={(e) => {
                     setPassword(e.target.value);
                     markTouched("password");
-                    if (confirmPassword) markTouched("confirmPassword");
+                    if (confirmPassword) {
+                      markTouched("confirmPassword");
+                    }
                   }}
                   onBlur={() => markTouched("password")}
                 />
@@ -376,8 +465,11 @@ export default function Auth() {
                   {showPassword ? <EyeOff /> : <Eye />}
                 </button>
               </div>
+
               {getFieldError("password") && (
-                <p className="auth-field-error">{getFieldError("password")}</p>
+                <p className="auth-field-error">
+                  {getFieldError("password")}
+                </p>
               )}
             </div>
 
@@ -399,6 +491,7 @@ export default function Auth() {
                   }}
                   onBlur={() => markTouched("confirmPassword")}
                 />
+
                 {getFieldError("confirmPassword") && (
                   <p className="auth-field-error">
                     {getFieldError("confirmPassword")}
@@ -411,12 +504,19 @@ export default function Auth() {
               <div className="auth-forgot">
                 <button
                   type="button"
-                  onClick={() =>
-                    alert("Password recovery will be connected to the backend.")
-                  }
+                  onClick={handleForgotPassword}
+                  disabled={isSendingRecovery}
                 >
-                  FORGOT PASSWORD?
+                  {isSendingRecovery
+                    ? "SENDING..."
+                    : "FORGOT PASSWORD?"}
                 </button>
+
+                {forgotMessage && (
+                  <p className="recovery-message">
+                    {forgotMessage}
+                  </p>
+                )}
               </div>
             )}
 
@@ -476,7 +576,7 @@ export default function Auth() {
                             e.target.value
                               .replace(/\D/g, "")
                               .slice(0, 16)
-                              .replace(/(\d{4})(?=\d)/g, "$1 "),
+                              .replace(/(\d{4})(?=\d)/g, "$1 ")
                           );
                           markTouched("cardNumber");
                         }}
@@ -532,8 +632,16 @@ export default function Auth() {
 
             {error && <p className="auth-error">{error}</p>}
 
-            <button type="submit" className="auth-submit">
-              {isRegister ? "CREATE ACCOUNT" : "SIGN IN"}
+            <button
+              type="submit"
+              className="auth-submit"
+              disabled={isSubmitting}
+            >
+              {isSubmitting
+                ? "PLEASE WAIT..."
+                : isRegister
+                  ? "CREATE ACCOUNT"
+                  : "SIGN IN"}
             </button>
           </form>
 

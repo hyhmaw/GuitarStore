@@ -11,134 +11,231 @@ export type User = {
   id: string;
   name: string;
   email: string;
+  role?: string;
+  managedCategoryId?: number | null;
   phone?: string;
   avatar?: string;
   cards?: SavedCard[];
 };
 
+const API_URL = "http://localhost:3000";
+
 const AUTH_KEY = "yoju_user";
-const USERS_KEY = "yoju_users";
+const TOKEN_KEY = "yoju_token";
+
+type AuthResponse = {
+  user: {
+    id: number;
+    name: string;
+    email: string;
+    role: string;
+    managedCategoryId: number | null;
+  };
+  token: string;
+};
+
+function saveSession(
+  response: AuthResponse,
+  extraData: Partial<User> = {}
+): User {
+const user: User = {
+  id: String(response.user.id),
+  name: response.user.name,
+  email: response.user.email,
+  role: response.user.role,
+  managedCategoryId: response.user.managedCategoryId,
+  ...extraData,
+};
+  localStorage.setItem(AUTH_KEY, JSON.stringify(user));
+  localStorage.setItem(TOKEN_KEY, response.token);
+
+  return user;
+}
 
 export function getCurrentUser(): User | null {
-  const user = localStorage.getItem(AUTH_KEY);
-
-  if (!user) return null;
-
   try {
-    return JSON.parse(user) as User;
+    const user = localStorage.getItem(AUTH_KEY);
+    return user ? (JSON.parse(user) as User) : null;
   } catch {
-    localStorage.removeItem(AUTH_KEY);
     return null;
   }
 }
 
+export function getAuthToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
 export function isAuthenticated(): boolean {
-  return getCurrentUser() !== null;
+  return Boolean(getCurrentUser() && getAuthToken());
 }
 
-export function registerUser(user: User, password: string): boolean {
-  const users: Array<User & { password: string }> = JSON.parse(
-    localStorage.getItem(USERS_KEY) || "[]",
-  );
+export async function registerUser(
+  user: User,
+  password: string
+): Promise<User> {
+  const response = await fetch(`${API_URL}/auth/register`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      name: user.name,
+      email: user.email,
+      password,
+    }),
+  });
 
-  const exists = users.some(
-    (existing) => existing.email.toLowerCase() === user.email.toLowerCase(),
-  );
+  const data = await response.json();
 
-  if (exists) return false;
+  if (!response.ok) {
+    throw new Error(data.message || "Registration failed.");
+  }
 
-  const newUser = { ...user, cards: [] };
-
-  users.push({ ...newUser, password });
-
-  localStorage.setItem(USERS_KEY, JSON.stringify(users));
-  localStorage.setItem(AUTH_KEY, JSON.stringify(newUser));
-
-  return true;
+  return saveSession(data as AuthResponse, {
+    phone: user.phone,
+    avatar: user.avatar,
+  });
 }
 
-export function loginUser(email: string, password: string): boolean {
-  const users: Array<User & { password: string }> = JSON.parse(
-    localStorage.getItem(USERS_KEY) || "[]",
-  );
+export async function loginUser(
+  email: string,
+  password: string
+): Promise<User> {
+  const response = await fetch(`${API_URL}/auth/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      email,
+      password,
+    }),
+  });
 
-  const user = users.find(
-    (existing) =>
-      existing.email.toLowerCase() === email.toLowerCase() &&
-      existing.password === password,
-  );
+  const data = await response.json();
 
-  if (!user) return false;
+  if (!response.ok) {
+    throw new Error(data.message || "Invalid email or password.");
+  }
 
-  const { password: _, ...userData } = user;
-
-  localStorage.setItem(AUTH_KEY, JSON.stringify(userData));
-
-  return true;
+  return saveSession(data as AuthResponse);
 }
 
-export function updateCurrentUser(updatedData: Partial<User>): User | null {
+export async function getAuthenticatedUser(): Promise<User | null> {
+  const token = getAuthToken();
+
+  if (!token) {
+    return null;
+  }
+
+  try {
+    const response = await fetch(`${API_URL}/auth/me`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      logoutUser();
+      return null;
+    }
+
+    const data = await response.json();
+
+    const currentUser = getCurrentUser();
+
+    return saveSession(
+      {
+        user: data.user,
+        token,
+      },
+      {
+        managedCategoryId: currentUser?.managedCategoryId,
+        phone: currentUser?.phone,
+        avatar: currentUser?.avatar,
+        cards: currentUser?.cards,
+      }
+    );
+  } catch {
+    return getCurrentUser();
+  }
+}
+
+export function updateCurrentUser(
+  updatedData: Partial<User>
+): User | null {
   const currentUser = getCurrentUser();
 
-  if (!currentUser) return null;
+  if (!currentUser) {
+    return null;
+  }
 
   const updatedUser: User = {
     ...currentUser,
     ...updatedData,
-    id: currentUser.id,
-    email: currentUser.email,
   };
 
-  const users: Array<User & { password: string }> = JSON.parse(
-    localStorage.getItem(USERS_KEY) || "[]",
-  );
-
-  const updatedUsers = users.map((user) =>
-    user.id === currentUser.id
-      ? {
-          ...user,
-          ...updatedData,
-          id: currentUser.id,
-          email: currentUser.email,
-        }
-      : user,
-  );
-
-  localStorage.setItem(USERS_KEY, JSON.stringify(updatedUsers));
   localStorage.setItem(AUTH_KEY, JSON.stringify(updatedUser));
 
   return updatedUser;
 }
 
 export function addPaymentCard(
-  card: Omit<SavedCard, "id">,
+  card: Omit<SavedCard, "id">
 ): User | null {
   const currentUser = getCurrentUser();
 
-  if (!currentUser) return null;
+  if (!currentUser) {
+    return null;
+  }
 
-  const newCard: SavedCard = {
-    ...card,
-    id: crypto.randomUUID(),
+  const updatedUser: User = {
+    ...currentUser,
+    cards: [
+      ...(currentUser.cards ?? []),
+      {
+        ...card,
+        id: crypto.randomUUID(),
+      },
+    ],
   };
 
-  return updateCurrentUser({
-    cards: [...(currentUser.cards || []), newCard],
-  });
+  localStorage.setItem(AUTH_KEY, JSON.stringify(updatedUser));
+
+  return updatedUser;
 }
 
 export function removePaymentCard(cardId: string): User | null {
   const currentUser = getCurrentUser();
 
-  if (!currentUser) return null;
+  if (!currentUser) {
+    return null;
+  }
 
-  return updateCurrentUser({
-    cards: (currentUser.cards || []).filter(
-      (card) => card.id !== cardId,
+  const updatedUser: User = {
+    ...currentUser,
+    cards: (currentUser.cards ?? []).filter(
+      (card) => card.id !== cardId
     ),
-  });
+  };
+
+  localStorage.setItem(AUTH_KEY, JSON.stringify(updatedUser));
+
+  return updatedUser;
 }
 
 export function logoutUser(): void {
+  const token = getAuthToken();
+
+  if (token) {
+    fetch(`${API_URL}/auth/logout`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }).catch(() => {});
+  }
+
   localStorage.removeItem(AUTH_KEY);
+  localStorage.removeItem(TOKEN_KEY);
 }

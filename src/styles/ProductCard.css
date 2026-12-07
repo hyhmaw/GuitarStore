@@ -95,3 +95,12 @@
 .product-card-info p {
   color: var(--secondary-text);
 }
+
+.product-card-title {
+  color: inherit;
+  text-decoration: none;
+}
+
+.product-card-title:hover {
+  text-decoration: underline;
+}

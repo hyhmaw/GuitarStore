@@ -1,4 +1,4 @@
-import type { Product } from "../components/ProductCard";
+import type { Product } from "../types/product";
 
 export type CartItem = {
   product: Product;
@@ -38,11 +38,14 @@ export function updateCartQuantity(
 ): void {
   const cart = getCart()
     .map((item) =>
-      item.product.id === productId ? { ...item, quantity } : item
+      item.product.id === productId
+        ? { ...item, quantity }
+        : item
     )
     .filter((item) => item.quantity > 0);
 
   localStorage.setItem(CART_KEY, JSON.stringify(cart));
+  notifyCartUpdated();
 }
 
 export function removeFromCart(productId: number): void {
@@ -51,6 +54,7 @@ export function removeFromCart(productId: number): void {
   );
 
   localStorage.setItem(CART_KEY, JSON.stringify(cart));
+  notifyCartUpdated();
 }
 
 export function clearCart(): void {

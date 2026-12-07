@@ -1,12 +1,13 @@
 #!/usr/bin/env -S node
 import type { Contract as End } from '../../snapshots/a51b4833fdaffe730572670ccc27dd89af7e0726ab3de7f428d21702d687cc15/contract';
 import endContract from '../../snapshots/a51b4833fdaffe730572670ccc27dd89af7e0726ab3de7f428d21702d687cc15/contract.json' with { type: 'json' };
-import { Migration, MigrationCLI, col, fn, primaryKey, sql } from '@prisma/orm-postgres/migration';
+import { Migration as PostgresMigration } from '@prisma/orm-target-postgres/target/migration';
+import { MigrationCLI, col, fn, primaryKey, sql } from '@prisma/orm-postgres/migration';
 
-export default class M extends Migration<never, End> {
+export default class M extends PostgresMigration<never, End> {
   override readonly endContractJson = endContract;
 
-  override get operations() {
+  override get operations(): PostgresMigration<never, End>['operations'] {
     return [
       this.createSchema({ schema: 'public' }),
       this.createTable({
