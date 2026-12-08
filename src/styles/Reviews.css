@@ -474,3 +474,18 @@
     padding: 17px;
   }
 }
+
+.reviews-rating-label span {
+  color: var(--secondary-text, #777);
+  font-size: 11px;
+  margin-left: 5px;
+}
+
+.reviews-submit-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.reviews-submit-button:disabled:hover {
+  background: inherit;
+}

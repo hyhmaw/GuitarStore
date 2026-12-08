@@ -431,3 +431,15 @@
     font-size: 15px;
   }
 }
+
+.checkout-error {
+  color: #c0392b;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 12px 0;
+}
+
+.checkout-submit-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

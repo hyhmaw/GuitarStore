@@ -6,12 +6,14 @@ import {
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, CheckCircle, ShoppingBag } from "lucide-react";
 
-import { getCurrentUser } from "../utils/auth";
+import { getCurrentUser, getAuthToken } from "../utils/auth";
 import {
   getCart,
   clearCart,
   type CartItem,
 } from "../utils/cart";
+
+import { createOrder } from "../services/orderService";
 
 import "../styles/Checkout.css";
 
@@ -43,6 +45,10 @@ export default function Checkout() {
 
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [orderNumber, setOrderNumber] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+const [submitError, setSubmitError] = useState("");
+
+const [idempotencyKey] = useState(() => crypto.randomUUID());
 
   const subtotal = cartItems.reduce(
     (sum, item) => sum + item.product.price * item.quantity,
@@ -63,60 +69,66 @@ export default function Checkout() {
   }));
 };
 
- const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+ 
+const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
   event.preventDefault();
 
-  if (cartItems.length === 0) return;
+  if (cartItems.length === 0 || submitting) return;
 
-  const newOrderId = crypto.randomUUID();
-  const newOrderNumber = `YOJU-${newOrderId.slice(0, 8).toUpperCase()}`;
+  if (!getAuthToken()) {
+    setSubmitError("Please sign in before placing an order.");
+    return;
+  }
 
-    const newOrder = {
-      id: newOrderId,
-      orderNumber: newOrderNumber,
-      date: new Date().toISOString(),
-      status: "Processing",
-      customer: {
-        name: form.name.trim(),
-        email: form.email.trim(),
-        phone: form.phone.trim(),
-      },
-      delivery: {
-        city: form.city.trim(),
-        method: form.deliveryMethod,
-        address: form.address.trim(),
-      },
-      paymentMethod: form.paymentMethod,
-      items: cartItems.map((item) => ({
-        productId: item.product.id,
-        productName: item.product.name,
-        price: item.product.price,
-        quantity: item.quantity,
-        image: item.product.images?.[0] || "",
-      })),
-      subtotal,
-      deliveryPrice,
-      total,
-    };
+  if (user?.role !== "customer") {
+    setSubmitError("Only customers can place orders.");
+    return;
+  }
 
-    try {
-      const savedOrders = JSON.parse(
-        localStorage.getItem("yoju_orders") || "[]"
-      );
+  setSubmitting(true);
+  setSubmitError("");
 
-      localStorage.setItem(
-        "yoju_orders",
-        JSON.stringify([...savedOrders, newOrder])
-      );
-
-      clearCart();
-      setCartItems([]);
-      setOrderNumber(newOrderNumber);
-      setOrderPlaced(true);
-    } catch {
-      alert("Unable to save your demo order. Please try again.");
-    }
+  const deliveryMethods: Record<string, string> = {
+    "nova-poshta": "Nova Poshta",
+    ukrposhta: "Ukrposhta",
+    courier: "Courier delivery",
+    pickup: "Store pickup",
   };
+
+  const deliveryAddress = [
+    `Delivery: ${deliveryMethods[form.deliveryMethod] || form.deliveryMethod}`,
+    form.city.trim() ? `City: ${form.city.trim()}` : "",
+    form.address.trim() ? `Address: ${form.address.trim()}` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  try {
+    const result = await createOrder(
+      cartItems.map((item) => ({
+        productId: Number(item.product.id),
+        quantity: item.quantity,
+      })),
+      deliveryAddress,
+      idempotencyKey
+    );
+
+    clearCart();
+    setCartItems([]);
+
+    setOrderNumber(`YOJU-${String(result.orderId).padStart(6, "0")}`);
+    setOrderPlaced(true);
+  } catch (error) {
+    setSubmitError(
+      error instanceof Error
+        ? error.message
+        : "Unable to place your order. Please try again."
+    );
+  } finally {
+    setSubmitting(false);
+  }
+};
+
 
   if (orderPlaced) {
     return (
@@ -128,9 +140,9 @@ export default function Checkout() {
 
           <h1>ORDER CONFIRMED</h1>
 
-          <p>
-            Thank you for your order. Your demo order has been saved.
-          </p>
+         <p>
+  Thank you for your order. Your order has been successfully placed.
+</p>
 
           <span className="checkout-order-number">
             ORDER NUMBER: {orderNumber}
@@ -411,12 +423,19 @@ export default function Checkout() {
               The final delivery cost is not included in this demo calculation.
             </p>
 
+{submitError && (
+  <p className="checkout-error" role="alert">
+    {submitError}
+  </p>
+)}
+
             <button
-              type="submit"
-              className="checkout-submit-button"
-            >
-              PLACE ORDER
-            </button>
+  type="submit"
+  className="checkout-submit-button"
+  disabled={submitting}
+>
+  {submitting ? "PLACING ORDER..." : "PLACE ORDER"}
+</button>
 
             <Link to="/cart" className="checkout-edit-cart">
               EDIT CART

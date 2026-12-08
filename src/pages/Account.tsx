@@ -1,6 +1,12 @@
 
-import { useState, type ChangeEvent, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import {
+  useState,
+  useEffect,
+  useRef,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 import {
   UserRound,
@@ -14,7 +20,14 @@ import {
   CreditCard,
   Plus,
   Trash2,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
+
+import {
+  getCustomerOrders,
+  type CustomerOrder,
+} from "../services/orderService";
 
 import {
   getCurrentUser,
@@ -25,6 +38,9 @@ import {
 } from "../utils/auth";
 
 import type { User, SavedCard } from "../utils/auth";
+
+import { getProducts } from "../services/productService";
+import type { Product } from "../types/product";
 
 import "../styles/Account.css";
 
@@ -37,7 +53,7 @@ export default function Account() {
   const [name, setName] = useState(user?.name || "");
   const [phone, setPhone] = useState(user?.phone || "");
   const [avatar, setAvatar] = useState<string | null>(
-    user?.avatar || null,
+    user?.avatar || null
   );
 
   const [message, setMessage] = useState("");
@@ -48,6 +64,142 @@ export default function Account() {
   const [cardExpiry, setCardExpiry] = useState("");
   const [cardError, setCardError] = useState("");
 
+  const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [ordersError, setOrdersError] = useState("");
+
+  const ordersSliderRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadOrders = async () => {
+      try {
+        setOrdersLoading(true);
+        setOrdersError("");
+
+        const data = await getCustomerOrders();
+
+        if (isMounted) {
+          setOrders(data);
+        }
+      } catch (error) {
+        if (isMounted) {
+          setOrdersError(
+            error instanceof Error
+              ? error.message
+              : "Could not load your orders."
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setOrdersLoading(false);
+        }
+      }
+    };
+
+    loadOrders();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadProducts = async () => {
+      try {
+        const data = await getProducts();
+
+        if (isMounted) {
+          setProducts(data);
+        }
+      } catch (error) {
+        // Order history remains available even if the catalog cannot be loaded.
+        console.error("Could not load catalog products for order history:", error);
+      }
+    };
+
+    loadProducts();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const formatOrderPrice = (price: number) =>
+    (price / 100).toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }) + " €";
+
+  const formatOrderDate = (date: string) =>
+    new Date(date).toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    });
+
+  const getOrderStatus = (status: string) => {
+    const statuses: Record<string, string> = {
+      accepted: "Accepted",
+      packed: "Packed",
+      assembled: "Assembled",
+      shipped: "Shipped",
+      delivered: "Delivered",
+      cancelled: "Cancelled",
+    };
+
+    return statuses[status] || status;
+  };
+
+  const getProductImage = (product?: Product): string => {
+    const firstImage = product?.images?.[0] as unknown;
+
+    if (typeof firstImage === "string") {
+      return firstImage;
+    }
+
+    if (firstImage && typeof firstImage === "object") {
+      const imageData = firstImage as Record<string, unknown>;
+      const possibleUrl =
+        imageData.url ??
+        imageData.imageUrl ??
+        imageData.image_url ??
+        imageData.src ??
+        imageData.path;
+
+      if (typeof possibleUrl === "string") {
+        return possibleUrl;
+      }
+    }
+
+    return "";
+  };
+
+  const scrollOrders = (direction: "left" | "right") => {
+    const slider = ordersSliderRef.current;
+
+    if (!slider) return;
+
+    const card = slider.querySelector<HTMLElement>(
+      ".account-order-card"
+    );
+
+    if (!card) return;
+
+    const styles = window.getComputedStyle(slider);
+    const gap = parseFloat(styles.columnGap) || 20;
+    const distance = card.offsetWidth + gap;
+
+    slider.scrollBy({
+      left: direction === "right" ? distance : -distance,
+      behavior: "smooth",
+    });
+  };
+
   if (!user) {
     return null;
   }
@@ -55,7 +207,7 @@ export default function Account() {
   const cards = user.cards || [];
 
   const handleAvatarChange = (
-    event: ChangeEvent<HTMLInputElement>,
+    event: ChangeEvent<HTMLInputElement>
   ) => {
     const file = event.target.files?.[0];
 
@@ -136,9 +288,11 @@ export default function Account() {
 
   const getCardBrand = (number: string) => {
     if (/^4/.test(number)) return "VISA";
+
     if (/^(5[1-5]|2(2[2-9]|[3-6]\d|7[01]|720))/.test(number)) {
       return "MASTERCARD";
     }
+
     if (/^3[47]/.test(number)) return "AMEX";
     if (/^6(?:011|5)/.test(number)) return "DISCOVER";
 
@@ -210,6 +364,24 @@ export default function Account() {
     setUser(updatedUser);
   };
 
+  const handleRetryOrders = async () => {
+    try {
+      setOrdersLoading(true);
+      setOrdersError("");
+
+      const data = await getCustomerOrders();
+      setOrders(data);
+    } catch (error) {
+      setOrdersError(
+        error instanceof Error
+          ? error.message
+          : "Could not load your orders."
+      );
+    } finally {
+      setOrdersLoading(false);
+    }
+  };
+
   return (
     <main className="account-page">
       <div className="account-container">
@@ -228,6 +400,8 @@ export default function Account() {
             LOG OUT
           </button>
         </div>
+
+        {/* PROFILE */}
 
         <section className="account-profile">
           <div className="account-section-heading">
@@ -341,6 +515,8 @@ export default function Account() {
           )}
         </section>
 
+        {/* PAYMENT METHODS */}
+
         <section className="account-payment">
           <div className="account-section-heading">
             <h2>MY PAYMENT METHODS</h2>
@@ -438,7 +614,9 @@ export default function Account() {
 
               <div className="account-card-form-fields">
                 <div className="account-field">
-                  <label htmlFor="card-holder">CARDHOLDER NAME</label>
+                  <label htmlFor="card-holder">
+                    CARDHOLDER NAME
+                  </label>
                   <input
                     id="card-holder"
                     type="text"
@@ -504,6 +682,8 @@ export default function Account() {
           )}
         </section>
 
+        {/* COLLECTION */}
+
         <section className="account-collection">
           <div className="account-section-heading">
             <h2>MY COLLECTION</h2>
@@ -525,25 +705,193 @@ export default function Account() {
           </div>
         </section>
 
+        {/* ORDER HISTORY SLIDER */}
+
         <section className="account-orders">
           <div className="account-section-heading">
             <h2>ORDER HISTORY</h2>
-            <span>0 ORDERS</span>
+            <span>
+              {orders.length}{" "}
+              {orders.length === 1 ? "ORDER" : "ORDERS"}
+            </span>
           </div>
 
-          <div className="account-empty">
-            <Package />
-            <h3>NO ORDERS YET</h3>
-            <p>
-              Your orders and their status will be displayed here.
-            </p>
-            <button
-              type="button"
-              onClick={() => navigate("/catalog")}
-            >
-              START SHOPPING
-            </button>
-          </div>
+          {ordersLoading ? (
+            <div className="account-empty">
+              <Package />
+              <h3>LOADING ORDERS</h3>
+              <p>
+                Please wait while we load your order history.
+              </p>
+            </div>
+          ) : ordersError ? (
+            <div className="account-empty">
+              <Package />
+              <h3>UNABLE TO LOAD ORDERS</h3>
+              <p>{ordersError}</p>
+
+              <button
+                type="button"
+                onClick={handleRetryOrders}
+              >
+                TRY AGAIN
+              </button>
+            </div>
+          ) : orders.length === 0 ? (
+            <div className="account-empty">
+              <Package />
+              <h3>NO ORDERS YET</h3>
+              <p>
+                Your orders and their status will be displayed here.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => navigate("/catalog")}
+              >
+                START SHOPPING
+              </button>
+            </div>
+          ) : (
+            <div className="account-orders-slider">
+              {orders.length > 1 && (
+                <div className="account-orders-slider-controls">
+                  <button
+                    type="button"
+                    onClick={() => scrollOrders("left")}
+                    aria-label="Previous orders"
+                  >
+                    <ChevronLeft />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => scrollOrders("right")}
+                    aria-label="Next orders"
+                  >
+                    <ChevronRight />
+                  </button>
+                </div>
+              )}
+
+              <div
+                className="account-orders-list"
+                ref={ordersSliderRef}
+              >
+                {orders.map((order) => (
+                  <article
+                    className="account-order-card"
+                    key={order.id}
+                  >
+                    <div className="account-order-header">
+                      <div>
+                        <span className="account-order-label">
+                          ORDER NUMBER
+                        </span>
+
+                        <h3>
+                          YOJU-{String(order.id).padStart(6, "0")}
+                        </h3>
+                      </div>
+
+                      <span
+                        className={`account-order-status account-order-status-${order.status}`}
+                      >
+                        {getOrderStatus(order.status)}
+                      </span>
+                    </div>
+
+                    <div className="account-order-info">
+                      <div>
+                        <span>ORDER DATE</span>
+                        <p>{formatOrderDate(order.createdAt)}</p>
+                      </div>
+
+                      <div>
+                        <span>ITEMS</span>
+                        <p>
+                          {order.items.reduce(
+                            (sum, item) => sum + item.quantity,
+                            0
+                          )}
+                        </p>
+                      </div>
+
+                      <div>
+                        <span>TOTAL</span>
+                        <p className="account-order-total">
+                          {formatOrderPrice(order.totalPrice)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="account-order-delivery">
+                      <span>DELIVERY ADDRESS</span>
+                      <p>{order.deliveryAddress}</p>
+                    </div>
+
+                    <div className="account-order-items">
+                      <h4>ORDER ITEMS</h4>
+
+                      <div className="account-order-products">
+                        {order.items.map((item) => {
+                          const product = products.find(
+                            (catalogProduct) =>
+                              Number(catalogProduct.id) === Number(item.productId)
+                          );
+                          const productImage = getProductImage(product);
+
+                          return (
+                           <Link
+  to={`/product/${item.productId}`}
+  className="account-order-product-card"
+  key={item.id}
+  aria-label={`View ${product?.name || item.productName}`}
+>
+  <div className="account-order-product-image">
+    {productImage ? (
+      <img
+        src={productImage}
+        alt={product?.name || item.productName}
+        loading="lazy"
+      />
+    ) : (
+      <Guitar />
+    )}
+  </div>
+
+  <div className="account-order-product-details">
+    <p className="account-order-product-name">
+      {product?.name || item.productName}
+    </p>
+
+    <span className="account-order-product-quantity">
+      QTY: {item.quantity}
+    </span>
+
+    <div className="account-order-product-pricing">
+      <span>
+        {formatOrderPrice(item.priceAtPurchase)} × {item.quantity}
+      </span>
+      <strong>
+        {formatOrderPrice(item.priceAtPurchase * item.quantity)}
+      </strong>
+    </div>
+
+    <span className="account-order-product-link">
+      VIEW PRODUCT →
+    </span>
+  </div>
+</Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       </div>
     </main>

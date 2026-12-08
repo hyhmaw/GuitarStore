@@ -1,5 +1,6 @@
 
 import ProductSkeleton from "../components/ProductSkeleton";
+import ProductGallery from "../components/ProductGallery";
 import { useEffect, useState } from "react";
 import {
   Link,
@@ -110,13 +111,6 @@ useEffect(() => {
         </Link>
 
         <div className="product-navigation-right">
-          {product.isLimited && (
-            <span className="product-limited-stock">
-              {product.stockQuantity > 0
-                ? `${product.stockQuantity} LEFT`
-                : "SOLD OUT"}
-            </span>
-          )}
 
           <Link
             to="/reviews"
@@ -129,33 +123,16 @@ useEffect(() => {
       </nav>
 
       <section className="product-main">
-        <div className="product-gallery">
-          <div className="product-main-image">
-            {product.images.length > 0 && (
-              <img src={product.images[0]} alt={product.name} />
-            )}
-          </div>
-
-          <button className="product-gallery-button" type="button">
-            IMAGE GALLERY
-          </button>
-
-          <div className="product-additional-images">
-            {product.images.slice(1).map((image, index) => (
-              <img
-                key={index}
-                src={image}
-                alt={`${product.name} view ${index + 2}`}
-              />
-            ))}
-          </div>
-        </div>
+        <ProductGallery
+  images={product.images}
+  productName={product.name}
+/>
 
         <div className="product-info">
           <h1>{product.name}</h1>
 
           <p className="product-price">
-            {(product.price / 100).toLocaleString("uk-UA")} ₴
+            {(product.price / 100).toLocaleString("en-EU")} €
           </p>
 
           {product.isLimited && (

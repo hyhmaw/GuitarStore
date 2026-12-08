@@ -1,8 +1,17 @@
+
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
+
 import type { Product as ProductType } from "../types/product";
 import { getProducts } from "../services/productService";
+import {
+  getProductReviews,
+  createProductReview,
+  type ApiReview,
+} from "../services/reviewService";
 import { getCurrentUser } from "../utils/auth";
+
 import "../styles/Reviews.css";
 
 type Review = {
@@ -10,19 +19,25 @@ type Review = {
   productId: number;
   productName: string;
   userName: string;
-  rating: number | null;
+  rating: number;
   text: string;
   date: string;
 };
 
-const REVIEWS_KEY = "yoju_reviews";
-
-function getSavedReviews(): Review[] {
-  try {
-    return JSON.parse(localStorage.getItem(REVIEWS_KEY) || "[]");
-  } catch {
-    return [];
-  }
+function mapApiReview(
+  review: ApiReview,
+  productId: number,
+  productName: string
+): Review {
+  return {
+    id: String(review.id),
+    productId,
+    productName,
+    userName: review.userName,
+    rating: review.rating,
+    text: review.comment,
+    date: review.createdAt,
+  };
 }
 
 export default function Reviews() {
@@ -34,44 +49,127 @@ export default function Reviews() {
   )?.productId;
 
   const [products, setProducts] = useState<ProductType[]>([]);
-  const [selectedProductId, setSelectedProductId] = useState<number | "">(
-    initialProductId ?? ""
-  );
-  const [reviews, setReviews] = useState<Review[]>(getSavedReviews());
+
+  const [selectedProductId, setSelectedProductId] = useState<
+    number | ""
+  >(initialProductId ?? "");
+
+  const [reviews, setReviews] = useState<Review[]>([]);
+
   const [rating, setRating] = useState<number | null>(null);
   const [reviewText, setReviewText] = useState("");
+
   const [filterRating, setFilterRating] = useState("all");
   const [sortOrder, setSortOrder] = useState("newest");
+
   const [loading, setLoading] = useState(true);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
   const [error, setError] = useState("");
+  const [reviewsLoadError, setReviewsLoadError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
+  // Load products.
   useEffect(() => {
+    let cancelled = false;
+
     getProducts()
       .then((data) => {
+        if (cancelled) return;
+
         setProducts(data);
 
-        if (initialProductId && data.some((item) => item.id === initialProductId)) {
+        if (
+          initialProductId &&
+          data.some((item) => item.id === initialProductId)
+        ) {
           setSelectedProductId(initialProductId);
         } else if (data.length > 0) {
           setSelectedProductId(data[0].id);
         }
       })
-      .catch(() => setError("Unable to load products. Please try again later."))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (!cancelled) {
+          setError("Unable to load products. Please try again later.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [initialProductId]);
 
   const selectedProduct = products.find(
     (product) => product.id === selectedProductId
   );
+  const reviewProductId = selectedProduct?.id;
+  const reviewProductName = selectedProduct?.name;
 
-  const productReviews = useMemo(() => {
-    if (!selectedProduct) return [];
+  // Load reviews for the selected product.
+  useEffect(() => {
+    if (reviewProductId === undefined || reviewProductName === undefined) {
+      return;
+    }
 
-    return reviews.filter(
-      (review) => review.productId === selectedProduct.id
-    );
-  }, [reviews, selectedProduct]);
+    let cancelled = false;
+
+    Promise.resolve()
+      .then(() => {
+        if (cancelled) return undefined;
+
+        setReviewsLoading(true);
+        setReviewsLoadError("");
+        setReviews([]);
+        return getProductReviews(reviewProductId);
+      })
+      .then((data) => {
+        if (cancelled || !data) return;
+
+        setReviews(
+          data.map((review) =>
+            mapApiReview(
+              review,
+              reviewProductId,
+              reviewProductName
+            )
+          )
+        );
+      })
+      .catch((requestError: unknown) => {
+        if (cancelled) return;
+
+        setReviews([]);
+        setReviewsLoadError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Unable to load reviews."
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setReviewsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reviewProductId, reviewProductName]);
+
+  const productReviews = useMemo(
+    () =>
+      selectedProduct &&
+      reviews.every((review) => review.productId === selectedProduct.id)
+        ? reviews
+        : [],
+    [selectedProduct, reviews]
+  );
 
   const ratedReviews = productReviews.filter(
     (review) => review.rating !== null
@@ -79,8 +177,10 @@ export default function Reviews() {
 
   const averageRating =
     ratedReviews.length > 0
-      ? ratedReviews.reduce((sum, review) => sum + (review.rating || 0), 0) /
-        ratedReviews.length
+      ? ratedReviews.reduce(
+          (sum, review) => sum + review.rating,
+          0
+        ) / ratedReviews.length
       : 0;
 
   const visibleReviews = useMemo(() => {
@@ -94,29 +194,44 @@ export default function Reviews() {
 
     result.sort((a, b) => {
       if (sortOrder === "oldest") {
-        return new Date(a.date).getTime() - new Date(b.date).getTime();
+        return (
+          new Date(a.date).getTime() -
+          new Date(b.date).getTime()
+        );
       }
 
       if (sortOrder === "highest") {
-        return (b.rating || 0) - (a.rating || 0);
+        return b.rating - a.rating;
       }
 
       if (sortOrder === "lowest") {
-        return (a.rating || 0) - (b.rating || 0);
+        return a.rating - b.rating;
       }
 
-      return new Date(b.date).getTime() - new Date(a.date).getTime();
+      return (
+        new Date(b.date).getTime() -
+        new Date(a.date).getTime()
+      );
     });
 
     return result;
   }, [productReviews, filterRating, sortOrder]);
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault();
+
+    setError("");
     setSuccessMessage("");
 
     if (!currentUser) {
       setError("Please sign in to write a review.");
+      return;
+    }
+
+    if (currentUser.role !== "customer") {
+      setError("Only customers can write reviews.");
       return;
     }
 
@@ -125,44 +240,53 @@ export default function Reviews() {
       return;
     }
 
+    if (rating === null || rating < 1 || rating > 5) {
+      setError("Please select a rating from 1 to 5 stars.");
+      return;
+    }
+
     if (!reviewText.trim()) {
       setError("Please enter your review.");
       return;
     }
 
-    // DEMO ONLY:
-    // Replace this temporary permission with verified purchase checking
-    // when the order system is implemented.
-    const alreadyReviewed = reviews.some(
-      (review) =>
-        review.productId === selectedProduct.id &&
-        review.userName === currentUser.name
-    );
+    try {
+      setSubmitting(true);
 
-    if (alreadyReviewed) {
-      setError("You have already reviewed this product.");
-      return;
+      await createProductReview(
+        selectedProduct.id,
+        rating,
+        reviewText.trim()
+      );
+
+      // Reload reviews from the backend.
+      const updatedReviews = await getProductReviews(
+        selectedProduct.id
+      );
+
+      setReviews(
+        updatedReviews.map((review) =>
+          mapApiReview(
+            review,
+            selectedProduct.id,
+            selectedProduct.name
+          )
+        )
+      );
+
+      setReviewText("");
+      setRating(null);
+      setError("");
+      setSuccessMessage("Your review has been added.");
+    } catch (requestError: unknown) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Could not submit your review."
+      );
+    } finally {
+      setSubmitting(false);
     }
-
-    const newReview: Review = {
-      id: crypto.randomUUID(),
-      productId: selectedProduct.id,
-      productName: selectedProduct.name,
-      userName: currentUser.name,
-      rating,
-      text: reviewText.trim(),
-      date: new Date().toISOString(),
-    };
-
-    const updatedReviews = [newReview, ...reviews];
-
-    setReviews(updatedReviews);
-    localStorage.setItem(REVIEWS_KEY, JSON.stringify(updatedReviews));
-
-    setReviewText("");
-    setRating(null);
-    setError("");
-    setSuccessMessage("Your review has been added.");
   };
 
   if (loading) {
@@ -194,7 +318,9 @@ export default function Reviews() {
 
               <div className="reviews-summary">
                 <span className="reviews-average">
-                  {ratedReviews.length > 0 ? averageRating.toFixed(1) : "—"}
+                  {ratedReviews.length > 0
+                    ? averageRating.toFixed(1)
+                    : "—"}
                 </span>
 
                 <div>
@@ -204,9 +330,12 @@ export default function Reviews() {
                         "☆".repeat(5 - Math.round(averageRating))
                       : "☆☆☆☆☆"}
                   </div>
+
                   <span>
                     {productReviews.length}{" "}
-                    {productReviews.length === 1 ? "review" : "reviews"}
+                    {productReviews.length === 1
+                      ? "review"
+                      : "reviews"}
                   </span>
                 </div>
               </div>
@@ -215,9 +344,12 @@ export default function Reviews() {
             <div className="reviews-controls">
               <label>
                 <span>RATING</span>
+
                 <select
                   value={filterRating}
-                  onChange={(event) => setFilterRating(event.target.value)}
+                  onChange={(event) =>
+                    setFilterRating(event.target.value)
+                  }
                 >
                   <option value="all">All ratings</option>
                   <option value="5">5 stars</option>
@@ -230,9 +362,12 @@ export default function Reviews() {
 
               <label>
                 <span>SORT BY</span>
+
                 <select
                   value={sortOrder}
-                  onChange={(event) => setSortOrder(event.target.value)}
+                  onChange={(event) =>
+                    setSortOrder(event.target.value)
+                  }
                 >
                   <option value="newest">Newest first</option>
                   <option value="oldest">Oldest first</option>
@@ -243,26 +378,39 @@ export default function Reviews() {
             </div>
 
             <div className="reviews-list">
-              {visibleReviews.length > 0 ? (
+              {reviewsLoading ? (
+                <p>Loading reviews...</p>
+              ) : reviewsLoadError ? (
+                <p className="reviews-error">
+                  {reviewsLoadError}
+                </p>
+              ) : visibleReviews.length > 0 ? (
                 visibleReviews.map((review) => (
-                  <article className="review-card" key={review.id}>
+                  <article
+                    className="review-card"
+                    key={review.id}
+                  >
                     <div className="review-card-header">
                       <div>
                         <h3>{review.userName}</h3>
+
                         <span className="review-date">
-                          {new Date(review.date).toLocaleDateString()}
+                          {new Date(
+                            review.date
+                          ).toLocaleDateString()}
                         </span>
                       </div>
 
-                      {review.rating !== null && (
-                        <span className="review-rating">
-                          {"★".repeat(review.rating)}
-                          {"☆".repeat(5 - review.rating)}
-                        </span>
-                      )}
+                      <span className="review-rating">
+                        {"★".repeat(review.rating)}
+                        {"☆".repeat(5 - review.rating)}
+                      </span>
                     </div>
 
-                    <p className="review-text">{review.text}</p>
+                    <p className="review-text">
+                      {review.text}
+                    </p>
+
                     <span className="review-product-name">
                       {review.productName}
                     </span>
@@ -272,7 +420,8 @@ export default function Reviews() {
                 <div className="reviews-empty">
                   <h3>NO REVIEWS YET</h3>
                   <p>
-                    Be the first to share your experience with this guitar.
+                    Be the first to share your experience
+                    with this guitar.
                   </p>
                 </div>
               )}
@@ -285,16 +434,24 @@ export default function Reviews() {
 
               <label className="reviews-product-select">
                 <span>SELECT PRODUCT</span>
+
                 <select
                   value={selectedProductId}
-                  onChange={(event) =>
+                  onChange={(event) => {
                     setSelectedProductId(
-                      event.target.value ? Number(event.target.value) : ""
-                    )
-                  }
+                      event.target.value
+                        ? Number(event.target.value)
+                        : ""
+                    );
+                    setError("");
+                    setSuccessMessage("");
+                  }}
                 >
                   {products.map((product) => (
-                    <option key={product.id} value={product.id}>
+                    <option
+                      key={product.id}
+                      value={product.id}
+                    >
                       {product.name}
                     </option>
                   ))}
@@ -311,9 +468,12 @@ export default function Reviews() {
                   )}
 
                   <h3>{selectedProduct.name}</h3>
+
                   <p>
                     {typeof selectedProduct.price === "number"
-                      ? `$${selectedProduct.price.toLocaleString()}`
+                      ? `${(selectedProduct.price / 100).toLocaleString(
+                          "en-EU"
+                        )} €`
                       : selectedProduct.price}
                   </p>
 
@@ -332,13 +492,24 @@ export default function Reviews() {
 
               {!currentUser ? (
                 <div className="reviews-login-message">
-                  <p>You need to sign in to leave a review.</p>
+                  <p>
+                    You need to sign in to leave a review.
+                  </p>
                   <Link to="/login">SIGN IN</Link>
                 </div>
+              ) : currentUser.role !== "customer" ? (
+                <div className="reviews-login-message">
+                  <p>
+                    Only customers can leave product reviews.
+                  </p>
+                </div>
               ) : (
-                <form className="reviews-form" onSubmit={handleSubmit}>
+                <form
+                  className="reviews-form"
+                  onSubmit={handleSubmit}
+                >
                   <label className="reviews-rating-label">
-                    RATING <span>(OPTIONAL)</span>
+                    RATING <span>(REQUIRED)</span>
                   </label>
 
                   <div className="reviews-rating-picker">
@@ -346,42 +517,57 @@ export default function Reviews() {
                       <button
                         type="button"
                         key={value}
-                        className={value <= (rating || 0) ? "active" : ""}
-                        onClick={() =>
-                          setRating(rating === value ? null : value)
+                        className={
+                          value <= (rating || 0) ? "active" : ""
                         }
+                        onClick={() => setRating(value)}
                         aria-label={`Rate ${value} out of 5`}
+                        aria-pressed={rating === value}
                       >
                         ★
                       </button>
                     ))}
                   </div>
 
-                  <label htmlFor="review-text">YOUR REVIEW</label>
+                  <label htmlFor="review-text">
+                    YOUR REVIEW
+                  </label>
+
                   <textarea
                     id="review-text"
                     value={reviewText}
-                    onChange={(event) => setReviewText(event.target.value)}
+                    onChange={(event) =>
+                      setReviewText(event.target.value)
+                    }
                     placeholder="Share your experience with this guitar..."
                     rows={6}
                     required
+                    maxLength={2000}
                   />
 
-                  <p className="reviews-demo-notice">
-                    Demo mode: purchase verification is not connected yet.
-                  </p>
+                  {error && (
+                    <p className="reviews-error">{error}</p>
+                  )}
 
-                  {error && <p className="reviews-error">{error}</p>}
                   {successMessage && (
-                    <p className="reviews-success">{successMessage}</p>
+                    <p className="reviews-success">
+                      {successMessage}
+                    </p>
                   )}
 
                   <button
                     type="submit"
                     className="reviews-submit-button"
-                    disabled={!selectedProduct}
+                    disabled={
+                      !selectedProduct ||
+                      rating === null ||
+                      !reviewText.trim() ||
+                      submitting
+                    }
                   >
-                    SUBMIT REVIEW
+                    {submitting
+                      ? "SUBMITTING..."
+                      : "SUBMIT REVIEW"}
                   </button>
                 </form>
               )}

@@ -1,0 +1,242 @@
+
+/* Product gallery */
+
+.product-main-image {
+  display: block;
+  padding: 0;
+  border: none;
+  cursor: zoom-in;
+  position: relative;
+}
+
+.product-main-image:disabled {
+  cursor: default;
+}
+
+.product-main-image img {
+  transition: transform 0.35s ease;
+}
+
+.product-main-image:not(:disabled):hover img {
+  transform: scale(1.035);
+}
+
+.product-gallery-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.product-additional-image {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: zoom-in;
+  overflow: hidden;
+}
+
+.product-additional-image img {
+  transition: transform 0.35s ease;
+}
+
+.product-additional-image:hover img {
+  transform: scale(1.04);
+}
+
+.product-no-image {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: var(--secondary-text, #777);
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+
+/* Modal */
+
+.image-gallery-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  background: rgba(0, 0, 0, 0.88);
+  backdrop-filter: blur(5px);
+}
+
+.image-gallery-modal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(1100px, 100%);
+  max-height: 95vh;
+  padding: 25px;
+  background: var(--surface, #fff);
+  color: var(--text, #222);
+  border: 1px solid var(--border, #ddd);
+}
+
+.image-gallery-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid var(--border, #ddd);
+  background: var(--surface, #fff);
+  color: var(--text, #222);
+  cursor: pointer;
+  transition: color 0.2s, background 0.2s;
+}
+
+.image-gallery-close:hover {
+  color: #86791c;
+}
+
+.image-gallery-viewer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  height: min(68vh, 750px);
+  background: var(--page-bg, #f1f1ef);
+}
+
+.image-gallery-large-image {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.image-gallery-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 56px;
+  padding: 0;
+  border: 1px solid var(--border, #ddd);
+  background: var(--surface, #fff);
+  color: var(--text, #222);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: color 0.2s, background 0.2s;
+}
+
+.image-gallery-arrow:hover {
+  background: #86791c;
+  color: #fff;
+}
+
+.image-gallery-arrow-left {
+  left: 15px;
+}
+
+.image-gallery-arrow-right {
+  right: 15px;
+}
+
+.image-gallery-counter {
+  padding: 15px 0 10px;
+  text-align: center;
+  color: var(--secondary-text, #777);
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.image-gallery-thumbnails {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 8px 0 0;
+  overflow-x: auto;
+}
+
+.image-gallery-thumbnail {
+  flex: 0 0 75px;
+  width: 75px;
+  height: 75px;
+  padding: 3px;
+  border: 1px solid var(--border, #ddd);
+  background: var(--surface, #fff);
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.2s, border-color 0.2s;
+}
+
+.image-gallery-thumbnail.active {
+  border-color: #86791c;
+  opacity: 1;
+}
+
+.image-gallery-thumbnail:hover {
+  opacity: 1;
+}
+
+.image-gallery-thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Responsive */
+
+@media (max-width: 700px) {
+  .image-gallery-overlay {
+    padding: 10px;
+  }
+
+  .image-gallery-modal {
+    padding: 12px;
+    max-height: 95vh;
+  }
+
+  .image-gallery-viewer {
+    height: 65vh;
+  }
+
+  .image-gallery-close {
+    top: 7px;
+    right: 7px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .image-gallery-arrow {
+    width: 36px;
+    height: 46px;
+  }
+
+  .image-gallery-arrow-left {
+    left: 5px;
+  }
+
+  .image-gallery-arrow-right {
+    right: 5px;
+  }
+
+  .image-gallery-thumbnail {
+    flex-basis: 58px;
+    width: 58px;
+    height: 58px;
+  }
+}
