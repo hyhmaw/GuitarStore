@@ -26,6 +26,7 @@ import {
 
 import {
   getCustomerOrders,
+  cancelOrder,
   type CustomerOrder,
 } from "../services/orderService";
 
@@ -68,6 +69,14 @@ export default function Account() {
   const [products, setProducts] = useState<Product[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [ordersError, setOrdersError] = useState("");
+  const [cancellingOrderId, setCancellingOrderId] = useState<number | null>(
+    null
+  );
+  const [orderActionMessage, setOrderActionMessage] = useState<{
+    orderId: number;
+    text: string;
+    isError: boolean;
+  } | null>(null);
 
   const ordersSliderRef = useRef<HTMLDivElement>(null);
 
@@ -148,7 +157,6 @@ export default function Account() {
       packed: "Packed",
       assembled: "Assembled",
       shipped: "Shipped",
-      delivered: "Delivered",
       cancelled: "Cancelled",
     };
 
@@ -205,6 +213,41 @@ export default function Account() {
   }
 
   const cards = user.cards || [];
+
+  const collectionMap = new Map<
+  number,
+  {
+    productId: number;
+    productName: string;
+    quantity: number;
+  }
+>();
+
+orders
+  .filter((order) => order.status === "shipped")
+  .forEach((order) => {
+    order.items.forEach((item) => {
+      const productId = Number(item.productId);
+      const existing = collectionMap.get(productId);
+
+      if (existing) {
+        existing.quantity += item.quantity;
+      } else {
+        collectionMap.set(productId, {
+          productId,
+          productName: item.productName,
+          quantity: item.quantity,
+        });
+      }
+    });
+  });
+
+const collectionItems = Array.from(collectionMap.values());
+
+const collectionCount = collectionItems.reduce(
+  (sum, item) => sum + item.quantity,
+  0
+);
 
   const handleAvatarChange = (
     event: ChangeEvent<HTMLInputElement>
@@ -379,6 +422,52 @@ export default function Account() {
       );
     } finally {
       setOrdersLoading(false);
+    }
+  };
+
+  const handleCancelOrder = async (order: CustomerOrder) => {
+    const canBeCancelled = ["accepted", "packed", "assembled"].includes(
+      order.status
+    );
+
+    if (!canBeCancelled || cancellingOrderId !== null) return;
+
+    const confirmed = window.confirm(
+      `Are you sure you want to cancel order YOJU-${String(order.id).padStart(6, "0")}?`
+    );
+
+    if (!confirmed) return;
+
+    setCancellingOrderId(order.id);
+    setOrderActionMessage(null);
+
+    try {
+      await cancelOrder(order.id);
+
+      setOrders((currentOrders) =>
+        currentOrders.map((currentOrder) =>
+          currentOrder.id === order.id
+            ? { ...currentOrder, status: "cancelled" }
+            : currentOrder
+        )
+      );
+
+      setOrderActionMessage({
+        orderId: order.id,
+        text: "Order cancelled successfully.",
+        isError: false,
+      });
+    } catch (error) {
+      setOrderActionMessage({
+        orderId: order.id,
+        text:
+          error instanceof Error
+            ? error.message
+            : "Could not cancel this order.",
+        isError: true,
+      });
+    } finally {
+      setCancellingOrderId(null);
     }
   };
 
@@ -684,26 +773,89 @@ export default function Account() {
 
         {/* COLLECTION */}
 
-        <section className="account-collection">
-          <div className="account-section-heading">
-            <h2>MY COLLECTION</h2>
-            <span>0 GUITARS</span>
-          </div>
+<section className="account-collection">
+  <div className="account-section-heading">
+    <h2>MY COLLECTION</h2>
+    <span>
+      {collectionCount} {collectionCount === 1 ? "INSTRUMENT" : "INSTRUMENTS"}
+    </span>
+  </div>
 
-          <div className="account-empty">
-            <Guitar />
-            <h3>YOUR COLLECTION IS EMPTY</h3>
-            <p>
-              Your purchased guitars will appear here.
-            </p>
-            <button
-              type="button"
-              onClick={() => navigate("/catalog")}
-            >
-              EXPLORE COLLECTION
-            </button>
-          </div>
-        </section>
+  {ordersLoading ? (
+    <div className="account-empty">
+      <Guitar />
+      <h3>LOADING COLLECTION</h3>
+      <p>Checking your shipped orders.</p>
+    </div>
+    ) : ordersError ? (
+  <div className="account-empty">
+    <Guitar />
+    <h3>UNABLE TO LOAD COLLECTION</h3>
+    <p>{ordersError}</p>
+    <button type="button" onClick={handleRetryOrders}>
+      TRY AGAIN
+    </button>
+  </div>
+  ) : collectionItems.length === 0 ? (
+    <div className="account-empty">
+      <Guitar />
+      <h3>YOUR COLLECTION IS EMPTY</h3>
+      <p>
+        Your purchased guitars will appear here after your order has been shipped.
+      </p>
+      <button
+        type="button"
+        onClick={() => navigate("/catalog")}
+      >
+        EXPLORE COLLECTION
+      </button>
+    </div>
+  ) : (
+    <div className="account-order-products">
+      {collectionItems.map((item) => {
+        const product = products.find(
+          (p) => Number(p.id) === item.productId
+        );
+
+        const productImage = getProductImage(product);
+
+        return (
+          <Link
+            to={`/product/${item.productId}`}
+            className="account-order-product-card"
+            key={item.productId}
+          >
+            <div className="account-order-product-image">
+              {productImage ? (
+                <img
+                  src={productImage}
+                  alt={product?.name || item.productName}
+                  loading="lazy"
+                />
+              ) : (
+                <Guitar />
+              )}
+            </div>
+
+            <div className="account-order-product-details">
+              <p className="account-order-product-name">
+                {product?.name || item.productName}
+              </p>
+
+              <span className="account-order-product-quantity">
+                OWNED: {item.quantity}
+              </span>
+
+              <span className="account-order-product-link">
+                VIEW PRODUCT →
+              </span>
+            </div>
+          </Link>
+        );
+      })}
+    </div>
+  )}
+</section>
 
         {/* ORDER HISTORY SLIDER */}
 
@@ -887,6 +1039,33 @@ export default function Account() {
                         })}
                       </div>
                     </div>
+
+                    {["accepted", "packed", "assembled"].includes(order.status) && (
+                      <button
+                        type="button"
+                        className="account-cancel-order-button"
+                        onClick={() => handleCancelOrder(order)}
+                        disabled={cancellingOrderId !== null}
+                      >
+                        <X />
+                        {cancellingOrderId === order.id
+                          ? "CANCELLING..."
+                          : "CANCEL ORDER"}
+                      </button>
+                    )}
+
+                    {orderActionMessage?.orderId === order.id && (
+                      <p
+                        className={`account-order-action-message${
+                          orderActionMessage.isError
+                            ? " is-error"
+                            : " is-success"
+                        }`}
+                        role="status"
+                      >
+                        {orderActionMessage.text}
+                      </p>
+                    )}
                   </article>
                 ))}
               </div>

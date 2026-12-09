@@ -161,3 +161,70 @@
 .limited-page .catalog-message {
   color: var(--secondary-text);
 }
+.catalog-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 45px;
+}
+
+.catalog-page-arrow,
+.catalog-page-number,
+.catalog-scroll-top {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+}
+
+.catalog-page-arrow,
+.catalog-page-number {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.catalog-page-arrow:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.catalog-page-number.active {
+  background: var(--text);
+  color: var(--page-bg);
+}
+
+.catalog-page-info {
+  margin-top: 18px;
+  text-align: center;
+  color: var(--secondary-text);
+  font-size: 13px;
+}
+
+.catalog-scroll-top {
+  position: fixed;
+  right: 30px;
+  bottom: 30px;
+  z-index: 100;
+  width: 45px;
+  height: 45px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.15);
+}
+
+@media (max-width: 600px) {
+  .catalog-scroll-top {
+    right: 18px;
+    bottom: 18px;
+  }
+
+  .catalog-pagination {
+    gap: 7px;
+  }
+}

@@ -695,10 +695,6 @@
   color: #5b9bc5;
 }
 
-.account-order-status-delivered {
-  color: #5c9b70;
-}
-
 .account-order-status-cancelled {
   color: #c46b6b;
 }
@@ -830,6 +826,10 @@
     padding: 16px;
   }
 
+  .account-order-info {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
   .account-order-header {
     align-items: flex-start;
     flex-direction: column;
@@ -861,4 +861,56 @@
   color: var(--accent);
   font-size: 10px;
   letter-spacing: 1px;
+}
+/* ORDER CANCELLATION */
+.account-cancel-order-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 22px;
+  padding: 11px 16px;
+  border: 1px solid #b76565;
+  background: transparent;
+  color: #b76565;
+  font-size: 10px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+}
+
+.account-cancel-order-button:hover:not(:disabled) {
+  background: #b76565;
+  color: #fff;
+}
+
+.account-cancel-order-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.account-cancel-order-button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.account-order-action-message {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.account-order-action-message.is-success {
+  color: #5c9b70;
+}
+
+.account-order-action-message.is-error {
+  color: #c46b6b;
+}
+
+.account-page button:focus-visible,
+.account-page a:focus-visible,
+.account-page input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }

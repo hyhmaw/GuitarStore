@@ -21,6 +21,7 @@ import Reviews from "./pages/Reviews";
 import Admin from "./pages/Admin";
 import Manager from "./pages/Manager";
 import ResetPassword from "./pages/ResetPassword";
+import { getAuthenticatedUser } from "./utils/auth";
 
 import { getCurrentUser } from "./utils/auth";
 
@@ -74,6 +75,28 @@ export default function App() {
     return localStorage.getItem("theme") === "dark";
   });
 
+const [authChecked, setAuthChecked] = useState(false);
+
+useEffect(() => {
+  let cancelled = false;
+
+  const checkAuth = async () => {
+    try {
+      await getAuthenticatedUser();
+    } finally {
+      if (!cancelled) {
+        setAuthChecked(true);
+      }
+    }
+  };
+
+  checkAuth();
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
+
   useEffect(() => {
     document.documentElement.dataset.theme = darkMode
       ? "dark"
@@ -85,6 +108,14 @@ export default function App() {
   const toggleTheme = () => {
     setDarkMode((prev) => !prev);
   };
+
+  if (!authChecked) {
+  return (
+    <div className="app-loading">
+      <p>LOADING...</p>
+    </div>
+  );
+}
 
   return (
     <div className={`app ${darkMode ? "dark-mode" : ""}`}>

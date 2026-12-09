@@ -63,6 +63,7 @@ export default function Header({
       }`}
     >
       <button
+      aria-controls="mobile-navigation"
         className="header-menu-button"
         onClick={() => setMenuOpen(!menuOpen)}
         aria-label={menuOpen ? "Close menu" : "Open menu"}
@@ -108,6 +109,7 @@ export default function Header({
       </div>
 
       <SideMenu
+      aria-controls="mobile-navigation"
         isOpen={menuOpen}
         onClose={() => setMenuOpen(false)}
       />

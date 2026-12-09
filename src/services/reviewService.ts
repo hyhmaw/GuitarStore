@@ -84,3 +84,24 @@ export async function createProductReview(
 
   return data.item;
 }
+
+
+export async function reportProductReview(
+  reviewId: number
+): Promise<void> {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error("Please sign in to report a review.");
+  }
+
+  const response = await fetch(`${API_URL}/reviews/${reviewId}/report`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  await parseResponse<{ message: string }>(response);
+}

@@ -144,21 +144,20 @@ export async function getAuthenticatedUser(): Promise<User | null> {
 
     const currentUser = getCurrentUser();
 
-    return saveSession(
-      {
-        user: data.user,
-        token,
-      },
-      {
-        managedCategoryId: currentUser?.managedCategoryId,
-        phone: currentUser?.phone,
-        avatar: currentUser?.avatar,
-        cards: currentUser?.cards,
-      }
-    );
-  } catch {
-    return getCurrentUser();
+   return saveSession(
+  {
+    user: data.user,
+    token,
+  },
+  {
+    phone: currentUser?.phone,
+    avatar: currentUser?.avatar,
+    cards: currentUser?.cards,
   }
+);
+  } catch {
+  return null;
+}
 }
 
 export function updateCurrentUser(

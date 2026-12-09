@@ -14,7 +14,7 @@ const pages = [
   { name: "LIMITED", path: "/catalog#limited", mobilePath: "/limited" },
   { name: "ABOUT US", path: "/about" },
   { name: "CONTACTS", path: "/contacts" },
-  { name: "ACCOUNT", path: "/Account" },
+  { name: "ACCOUNT", path: "/account" },
   { name: "CART", path: "/cart" },
 ];
 
@@ -23,6 +23,22 @@ export default function SideMenu({ isOpen, onClose }: MobileMenuProps) {
 const [isMobile, setIsMobile] = useState(
   window.matchMedia("(max-width: 700px)").matches
 );
+
+useEffect(() => {
+  if (!isOpen) return;
+
+  const handleEscape = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      onClose();
+    }
+  };
+
+  window.addEventListener("keydown", handleEscape);
+
+  return () => {
+    window.removeEventListener("keydown", handleEscape);
+  };
+}, [isOpen, onClose]);
 
 useEffect(() => {
   const mediaQuery = window.matchMedia("(max-width: 700px)");
@@ -44,7 +60,12 @@ useEffect(() => {
         onClick={onClose}
       />
 
-      <aside className={`mobile-menu ${isOpen ? "mobile-menu-open" : ""}`}>
+      <aside
+  id="mobile-navigation"
+  className={`mobile-menu ${isOpen ? "mobile-menu-open" : ""}`}
+  aria-hidden={!isOpen}
+  inert={!isOpen}
+>
         <button
           className="mobile-menu-close"
           onClick={onClose}

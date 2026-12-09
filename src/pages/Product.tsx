@@ -1,6 +1,4 @@
 
-import ProductSkeleton from "../components/ProductSkeleton";
-import ProductGallery from "../components/ProductGallery";
 import { useEffect, useState } from "react";
 import {
   Link,
@@ -9,13 +7,15 @@ import {
   useNavigate,
 } from "react-router-dom";
 
-import type { Product as ProductType } from "../types/product";
-import { getProductById } from "../services/productService";
-import { addToCart } from "../utils/cart";
-
+import ProductSkeleton from "../components/ProductSkeleton";
+import ProductGallery from "../components/ProductGallery";
 import CartNotification, {
   type CartNotificationProduct,
 } from "../components/CartNotification";
+
+import type { Product as ProductType } from "../types/product";
+import { getProductById } from "../services/productService";
+import { addToCart } from "../utils/cart";
 
 import "../styles/Product.css";
 
@@ -24,60 +24,115 @@ export default function Product() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [product, setProduct] = useState<ProductType | null>(null);
- const [loading, setLoading] = useState(Boolean(id));
-  const [error, setError] = useState("");
+  const [requestState, setRequestState] = useState<{
+    id: number;
+    loading: boolean;
+    product: ProductType | null;
+    error: string;
+  }>(() => ({
+    id: Number(id),
+    loading: Boolean(id),
+    product: null,
+    error: "",
+  }));
 
-  const [notification, setNotification] =
-    useState<CartNotificationProduct | null>(null);
+  const [cartErrorState, setCartErrorState] = useState<{
+    id: number;
+    message: string;
+  } | null>(null);
+
+  const [notificationState, setNotificationState] = useState<{
+    id: number;
+    product: CartNotificationProduct;
+  } | null>(null);
 
   const productId = Number(id);
 
   const isValidId =
-    Boolean(id) && Number.isInteger(productId) && productId > 0;
+    Boolean(id) &&
+    Number.isInteger(productId) &&
+    productId > 0;
 
-  const from = (location.state as { from?: string } | null)?.from;
-  const backPath = from === "/limited" ? "/limited" : "/catalog";
+  const requestIsCurrent = requestState.id === productId;
 
-  
-useEffect(() => {
-  if (!isValidId) return;
+  const loading = !requestIsCurrent || requestState.loading;
+  const product = requestIsCurrent ? requestState.product : null;
+  const error = requestIsCurrent ? requestState.error : "";
 
-  let cancelled = false;
+  const cartError =
+    cartErrorState?.id === productId
+      ? cartErrorState.message
+      : "";
 
-  getProductById(productId)
-    .then((data) => {
-      if (!cancelled) {
-        setProduct(data);
-        setError("");
-      }
-    })
-    .catch(() => {
-      if (!cancelled) {
-        setError("Unable to load product. Please try again later.");
-      }
-    })
-    .finally(() => {
-      if (!cancelled) {
-        setLoading(false);
-      }
-    });
+  const notification =
+    notificationState?.id === productId
+      ? notificationState.product
+      : null;
 
-  return () => {
-    cancelled = true;
-  };
-}, [productId, isValidId]);
+  const from = (
+    location.state as { from?: string } | null
+  )?.from;
 
+  const backPath = from === "/limited"
+    ? "/limited"
+    : "/catalog";
+
+  useEffect(() => {
+    if (!isValidId) return;
+
+    let cancelled = false;
+
+    getProductById(productId)
+      .then((data) => {
+        if (!cancelled) {
+          setRequestState({
+            id: productId,
+            loading: false,
+            product: data,
+            error: "",
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRequestState({
+            id: productId,
+            loading: false,
+            product: null,
+            error: "Unable to load product. Please try again later.",
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [productId, isValidId]);
 
   const handleAddToCart = () => {
     if (!product || product.stockQuantity <= 0) return;
 
-    addToCart(product);
+    setCartErrorState(null);
+    setNotificationState(null);
 
-    setNotification({
-      name: product.name,
-      price: product.price,
-      image: product.images[0] ?? "",
+    const added = addToCart(product);
+
+    if (!added) {
+      setCartErrorState({
+        id: product.id,
+        message:
+          "You have reached the maximum available quantity of this product.",
+      });
+      return;
+    }
+
+    setNotificationState({
+      id: product.id,
+      product: {
+        name: product.name,
+        price: product.price,
+        image: product.images[0] ?? "",
+      },
     });
   };
 
@@ -85,7 +140,7 @@ useEffect(() => {
     return (
       <main className="product-page">
         <p>Product not found.</p>
-        <Link to="/catalog">BACK TO CATALOG</Link>
+        <Link to={backPath}>BACK TO CATALOG</Link>
       </main>
     );
   }
@@ -98,7 +153,7 @@ useEffect(() => {
     return (
       <main className="product-page">
         <p>{error || "Product not found."}</p>
-        <Link to="/catalog">BACK TO CATALOG</Link>
+        <Link to={backPath}>BACK TO CATALOG</Link>
       </main>
     );
   }
@@ -111,7 +166,6 @@ useEffect(() => {
         </Link>
 
         <div className="product-navigation-right">
-
           <Link
             to="/reviews"
             state={{ productId: product.id }}
@@ -124,15 +178,18 @@ useEffect(() => {
 
       <section className="product-main">
         <ProductGallery
-  images={product.images}
-  productName={product.name}
-/>
+          images={product.images}
+          productName={product.name}
+        />
 
         <div className="product-info">
           <h1>{product.name}</h1>
 
           <p className="product-price">
-            {(product.price / 100).toLocaleString("en-EU")} €
+            {(product.price / 100).toLocaleString("de-DE", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })} €
           </p>
 
           {product.isLimited && (
@@ -161,6 +218,12 @@ useEffect(() => {
               ? "ADD TO CART"
               : "OUT OF STOCK"}
           </button>
+
+          {cartError && (
+            <p className="product-stock-error" role="alert">
+              {cartError}
+            </p>
+          )}
         </div>
       </section>
 
@@ -184,10 +247,10 @@ useEffect(() => {
 
       <CartNotification
         product={notification}
-        onClose={() => setNotification(null)}
+        onClose={() => setNotificationState(null)}
         onCheckout={() => navigate("/checkout")}
         onViewCart={() => navigate("/cart")}
-        onContinueShopping={() => setNotification(null)}
+        onContinueShopping={() => setNotificationState(null)}
       />
     </main>
   );

@@ -416,6 +416,11 @@
   color: var(--text);
 }
 
+.cart-checkout-button.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .cart-checkout-button svg {
   width: 15px;
   height: 15px;

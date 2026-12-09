@@ -1,23 +1,28 @@
+
 .app {
+  /* INPUTS AND FILTERS */
   --input-bg: #ffffff;
---input-text: #222222;
---filter-bg: #ffffff;
---filter-text: #222222;
---dropdown-bg: #ffffff;
---dropdown-text: #222222;
---option-text: #555555;
---scrollbar: #aaaaaa;
+  --input-text: #222222;
+  --filter-bg: #e8e7e2;
+  --filter-text: #222222;
+
+  /* DROPDOWNS */
+  --dropdown-bg: #ffffff;
+  --dropdown-text: #222222;
+  --option-text: #555555;
+
+  /* SCROLLBAR */
+  --scrollbar: #aaaaaa;
+
+  /* MAIN THEME */
   --page-bg: #f1f0eb;
   --surface: #ffffff;
   --text: #222222;
   --secondary-text: #666666;
   --border: #ddddda;
   --accent: #86791c;
-  --input-bg: #ffffff;
---input-text: #222222;
---filter-bg: #e8e7e2;
---filter-text: #222222;
 
+  /* HEADER AND FOOTER */
   --header-bg: rgb(225, 221, 204);
   --footer-bg: #666666;
   --footer-text: #ffffff;
@@ -43,18 +48,21 @@
 /* DARK THEME */
 
 .app.dark-mode {
+  /* INPUTS AND FILTERS */
   --input-bg: #292929;
---input-text: #eeeeeb;
---filter-bg: #222222;
---filter-text: #eeeeeb;
---dropdown-bg: #242424;
---dropdown-text: #eeeeeb;
---option-text: #c4c4be;
---scrollbar: #666666;
-  --input-bg: #292929;
---input-text: #eeeeeb;
---filter-bg: #292929;
---filter-text: #eeeeeb;
+  --input-text: #eeeeeb;
+  --filter-bg: #292929;
+  --filter-text: #eeeeeb;
+
+  /* DROPDOWNS */
+  --dropdown-bg: #242424;
+  --dropdown-text: #eeeeeb;
+  --option-text: #c4c4be;
+
+  /* SCROLLBAR */
+  --scrollbar: #666666;
+
+  /* MAIN THEME */
   --page-bg: #171717;
   --surface: #222222;
   --text: #eeeeeb;
@@ -62,6 +70,7 @@
   --border: #393939;
   --accent: #b4a34b;
 
+  /* HEADER AND FOOTER */
   --header-bg: rgb(25, 25, 25);
   --footer-bg: #101010;
   --footer-text: #eeeeeb;
@@ -83,7 +92,7 @@
 }
 
 .app.dark-mode .header.header-white {
-  background: #171717;
+  background: var(--page-bg);
 }
 
 .app.dark-mode .header.header-transparent:hover {

@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ShoppingBag,
@@ -12,11 +12,14 @@ import {
 
 import {
   getCart,
+  setCart,
   updateCartQuantity,
   removeFromCart,
   clearCart,
   type CartItem,
 } from "../utils/cart";
+
+import { getProducts } from "../services/productService";
 
 import "../styles/Cart.css";
 
@@ -24,22 +27,98 @@ const formatPrice = (price: number) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "EUR",
-    maximumFractionDigits: 0,
-  }).format(price);
+    maximumFractionDigits: 2,
+  }).format(price / 100);
 
 export default function Cart() {
- const [cartItems, setCartItems] = useState<CartItem[]>(getCart);
+  const [cartItems, setCartItems] = useState<CartItem[]>(getCart);
+  const [isRefreshing, setIsRefreshing] = useState(true);
+  const [stockError, setStockError] = useState("");
 
-const items = cartItems;
+  useEffect(() => {
+    let cancelled = false;
+
+    const refreshCart = async () => {
+      try {
+        const products = await getProducts();
+
+        if (cancelled) return;
+
+        const currentCart = getCart();
+
+        const refreshedCart = currentCart.map((item) => {
+          const latestProduct = products.find(
+            (product) => product.id === item.product.id
+          );
+
+          if (!latestProduct) {
+            return {
+              ...item,
+              product: {
+                ...item.product,
+                stockQuantity: 0,
+              },
+            };
+          }
+
+          return {
+            ...item,
+            product: latestProduct,
+            quantity: Math.min(
+              item.quantity,
+              latestProduct.stockQuantity
+            ),
+          };
+        });
+
+        const validCart = refreshedCart.filter(
+          (item) => item.quantity > 0 || item.product.stockQuantity === 0
+        );
+
+        setCart(validCart);
+        setCartItems(validCart);
+        setStockError("");
+      } catch (error) {
+        console.error("Failed to refresh cart:", error);
+        if (!cancelled) {
+          setStockError(
+            "Unable to refresh stock information. Please try again later."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsRefreshing(false);
+        }
+      }
+    };
+
+    refreshCart();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const items = cartItems;
 
   const totalItems = items.reduce(
     (sum, item) => sum + item.quantity,
     0
   );
 
-  const subtotal = items.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
-    0
+ const subtotal = items.reduce(
+  (sum, item) => {
+    if (item.product.stockQuantity <= 0) return sum;
+
+    return sum + item.product.price * item.quantity;
+  },
+  0
+);
+
+  const hasUnavailableItems = items.some(
+    (item) =>
+      item.product.stockQuantity <= 0 ||
+      item.quantity > item.product.stockQuantity
   );
 
   const handleQuantityChange = (
@@ -69,6 +148,18 @@ const items = cartItems;
             {totalItems} {totalItems === 1 ? "ITEM" : "ITEMS"}
           </span>
         </div>
+
+        {stockError && (
+          <p role="alert" className="cart-stock-error">
+            {stockError}
+          </p>
+        )}
+
+        {isRefreshing && (
+          <p className="cart-stock-loading">
+            UPDATING STOCK INFORMATION...
+          </p>
+        )}
 
         {items.length === 0 ? (
           <section className="cart-empty">
@@ -100,12 +191,10 @@ const items = cartItems;
 
               {items.map((item) => {
                 const product = item.product;
+                const unavailable = product.stockQuantity <= 0;
 
                 return (
-                  <article
-                    className="cart-item"
-                    key={product.id}
-                  >
+                  <article className="cart-item" key={product.id}>
                     <div className="cart-product">
                       <Link
                         to={`/product/${product.id}`}
@@ -135,6 +224,16 @@ const items = cartItems;
                           </span>
                         )}
 
+                        {unavailable ? (
+                          <span className="cart-stock-error">
+                            OUT OF STOCK
+                          </span>
+                        ) : (
+                          <span className="cart-stock-available">
+                            AVAILABLE: {product.stockQuantity}
+                          </span>
+                        )}
+
                         <button
                           type="button"
                           className="cart-remove-mobile"
@@ -152,14 +251,14 @@ const items = cartItems;
 
                     <div className="cart-quantity">
                       <button
+                      disabled={unavailable}
                         type="button"
                         aria-label={`Decrease quantity of ${product.name}`}
-                        onClick={() =>
-                          handleQuantityChange(
-                            product.id,
-                            item.quantity - 1
-                          )
-                        }
+                        onClick={() => {
+  if (!unavailable) {
+    handleQuantityChange(product.id, item.quantity - 1);
+  }
+}}
                       >
                         <Minus />
                       </button>
@@ -174,6 +273,10 @@ const items = cartItems;
                             product.id,
                             item.quantity + 1
                           )
+                        }
+                        disabled={
+                          unavailable ||
+                          item.quantity >= product.stockQuantity
                         }
                       >
                         <Plus />
@@ -239,9 +342,28 @@ const items = cartItems;
                 Delivery costs will be determined during checkout.
               </p>
 
+              {hasUnavailableItems && (
+                <p className="cart-stock-error">
+                  Remove unavailable products before checkout.
+                </p>
+              )}
+
               <Link
                 to="/checkout"
-                className="cart-checkout-button"
+                className={`cart-checkout-button ${
+  isRefreshing || hasUnavailableItems || items.length === 0
+    ? "disabled"
+    : ""
+}`}
+                onClick={(event) => {
+                  if (
+                    isRefreshing ||
+                    hasUnavailableItems ||
+                    items.length === 0
+                  ) {
+                    event.preventDefault();
+                  }
+                }}
               >
                 PROCEED TO CHECKOUT
                 <ArrowRight />

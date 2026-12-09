@@ -163,6 +163,49 @@
   letter-spacing: 0.5px;
 }
 
+.review-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.review-report-button {
+  border: 1px solid var(--border);
+  padding: 7px 10px;
+  background: transparent;
+  color: var(--secondary-text);
+  font-size: 9px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.review-report-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.review-report-button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.review-report-feedback {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.review-report-feedback.is-error {
+  color: #c46b6b;
+}
+
+.review-report-feedback.is-success {
+  color: #5c9b70;
+}
+
 .reviews-empty {
   padding: 65px 20px;
   text-align: center;
@@ -252,6 +295,13 @@
   flex-direction: column;
   gap: 12px;
   margin-top: 25px;
+}
+
+.reviews-purchase-notice {
+  margin: 0 0 18px;
+  color: var(--secondary-text);
+  font-size: 11px;
+  line-height: 1.6;
 }
 
 .reviews-form label {

@@ -28,11 +28,6 @@
   -webkit-backdrop-filter: blur(5px);
 }
 
-.header-transparent:hover,
-.header-transparent:focus-within {
-  background: rgb(255, 255, 255);
-}
-
 /* MENU BUTTON */
 
 .header-menu-button {
@@ -200,3 +195,8 @@
   color: var(--text);
 }
 
+.header button:focus-visible,
+.header a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}

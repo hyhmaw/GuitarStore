@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import ImageGalleryModal from "./ImageGalleryModal";
 import "../styles/ImageGallery.css";
@@ -8,20 +7,41 @@ type ProductGalleryProps = {
   productName: string;
 };
 
+
+
 export default function ProductGallery({
   images,
   productName,
 }: ProductGalleryProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [galleryState, setGalleryState] = useState({
+    images,
+    productName,
+    isOpen: false,
+    activeIndex: 0,
+  });
+
+  if (
+    galleryState.images !== images ||
+    galleryState.productName !== productName
+  ) {
+    setGalleryState({ images, productName, isOpen: false, activeIndex: 0 });
+  }
+
+  const { isOpen, activeIndex } = galleryState;
 
   const openGallery = (index: number) => {
-    setActiveIndex(index);
-    setIsOpen(true);
+    if (images.length === 0) return;
+
+    setGalleryState((current) => ({
+      ...current,
+      activeIndex: index,
+      isOpen: true,
+    }));
   };
 
   return (
     <>
+    
       <div className="product-gallery">
         <button
           className="product-main-image"
@@ -69,8 +89,12 @@ export default function ProductGallery({
           images={images}
           productName={productName}
           activeIndex={activeIndex}
-          onChange={setActiveIndex}
-          onClose={() => setIsOpen(false)}
+          onChange={(index) =>
+            setGalleryState((current) => ({ ...current, activeIndex: index }))
+          }
+          onClose={() =>
+            setGalleryState((current) => ({ ...current, isOpen: false }))
+          }
         />
       )}
     </>

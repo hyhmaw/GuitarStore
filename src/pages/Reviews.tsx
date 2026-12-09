@@ -8,6 +8,7 @@ import { getProducts } from "../services/productService";
 import {
   getProductReviews,
   createProductReview,
+  reportProductReview,
   type ApiReview,
 } from "../services/reviewService";
 import { getCurrentUser } from "../utils/auth";
@@ -65,6 +66,13 @@ export default function Reviews() {
   const [loading, setLoading] = useState(true);
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [reportingReviewId, setReportingReviewId] = useState<string | null>(null);
+  const [reportedReviewIds, setReportedReviewIds] = useState<string[]>([]);
+  const [reportFeedback, setReportFeedback] = useState<{
+    reviewId: string;
+    text: string;
+    isError: boolean;
+  } | null>(null);
 
   const [error, setError] = useState("");
   const [reviewsLoadError, setReviewsLoadError] = useState("");
@@ -216,6 +224,47 @@ export default function Reviews() {
 
     return result;
   }, [productReviews, filterRating, sortOrder]);
+
+  const handleReportReview = async (review: Review) => {
+    if (!currentUser || currentUser.role !== "customer") {
+      setReportFeedback({
+        reviewId: review.id,
+        text: "Please sign in as a customer to report a review.",
+        isError: true,
+      });
+      return;
+    }
+
+    if (reportedReviewIds.includes(review.id)) return;
+
+    if (!window.confirm("Are you sure you want to report this review?")) {
+      return;
+    }
+
+    setReportingReviewId(review.id);
+    setReportFeedback(null);
+
+    try {
+      await reportProductReview(Number(review.id));
+      setReportedReviewIds((previous) => [...previous, review.id]);
+      setReportFeedback({
+        reviewId: review.id,
+        text: "Review reported. Thank you for your feedback.",
+        isError: false,
+      });
+    } catch (requestError: unknown) {
+      setReportFeedback({
+        reviewId: review.id,
+        text:
+          requestError instanceof Error
+            ? requestError.message
+            : "Could not report this review.",
+        isError: true,
+      });
+    } finally {
+      setReportingReviewId(null);
+    }
+  };
 
   const handleSubmit = async (
     event: FormEvent<HTMLFormElement>
@@ -411,9 +460,40 @@ export default function Reviews() {
                       {review.text}
                     </p>
 
-                    <span className="review-product-name">
-                      {review.productName}
-                    </span>
+                    <div className="review-card-footer">
+                      <span className="review-product-name">
+                        {review.productName}
+                      </span>
+
+                      {currentUser?.role === "customer" && (
+                        <button
+                          type="button"
+                          className="review-report-button"
+                          onClick={() => void handleReportReview(review)}
+                          disabled={
+                            reportingReviewId !== null ||
+                            reportedReviewIds.includes(review.id)
+                          }
+                        >
+                          {reportingReviewId === review.id
+                            ? "REPORTING..."
+                            : reportedReviewIds.includes(review.id)
+                              ? "REPORTED"
+                              : "REPORT REVIEW"}
+                        </button>
+                      )}
+                    </div>
+
+                    {reportFeedback?.reviewId === review.id && (
+                      <p
+                        className={`review-report-feedback${
+                          reportFeedback.isError ? " is-error" : " is-success"
+                        }`}
+                        role="status"
+                      >
+                        {reportFeedback.text}
+                      </p>
+                    )}
                   </article>
                 ))
               ) : (
@@ -508,6 +588,11 @@ export default function Reviews() {
                   className="reviews-form"
                   onSubmit={handleSubmit}
                 >
+                  <p className="reviews-purchase-notice">
+                    Only customers with a shipped order can review this product.
+                    You can submit one review per product.
+                  </p>
+
                   <label className="reviews-rating-label">
                     RATING <span>(REQUIRED)</span>
                   </label>

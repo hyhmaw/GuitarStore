@@ -108,13 +108,23 @@ export default function Catalog() {
     });
   };
 
-  // Только электрогитары
-  const electricGuitars = useMemo(
+  // В каталоге показываем все гитары и басы, исключая аксессуары.
+  // Категории приходят с сервера вместе с товаром.
+  const guitarProducts = useMemo(
     () =>
-      products.filter(
-        (product) => product.categoryId === ELECTRIC_GUITARS_CATEGORY_ID
+      products.filter((product) =>
+        /guitar|bass/i.test(product.category?.name ?? "")
       ),
     [products]
+  );
+
+  // Электрогитары используются отдельно в слайдере флагманских моделей.
+  const electricGuitars = useMemo(
+    () =>
+      guitarProducts.filter(
+        (product) => product.categoryId === ELECTRIC_GUITARS_CATEGORY_ID
+      ),
+    [guitarProducts]
   );
 
   // Флагманские модели
@@ -266,14 +276,14 @@ export default function Catalog() {
     moveFlagship(difference > 0 ? "next" : "prev");
   };
 
-  // Фильтрация LIMITED товаров
-  const limitedProducts = useMemo(() => {
-    const filtered = products
-      .filter((product) => product.isLimited)
-      .filter((product) => {
-        const matchesSearch = product.name
-          .toLowerCase()
-          .includes(search.toLowerCase());
+  // Фильтрация всех гитар и басов каталога.
+  const catalogProducts = useMemo(() => {
+    const normalizedSearch = search.trim().toLowerCase();
+
+    const filtered = guitarProducts.filter((product) => {
+        const matchesSearch =
+          product.name.toLowerCase().includes(normalizedSearch) ||
+          product.description.toLowerCase().includes(normalizedSearch);
 
         const shape = product.specifications?.bodyShape ?? "";
         const color = product.specifications?.color ?? "";
@@ -329,11 +339,11 @@ export default function Catalog() {
     }
 
     return filtered;
-  }, [products, search, sort, filters]);
+  }, [guitarProducts, search, sort, filters]);
 
-  // Пагинация
+  // Пагинация каталога
   const totalPages = Math.ceil(
-    limitedProducts.length / PRODUCTS_PER_PAGE
+    catalogProducts.length / PRODUCTS_PER_PAGE
   );
 
   const currentPage = Math.min(page, Math.max(1, totalPages));
@@ -341,11 +351,11 @@ export default function Catalog() {
   const paginatedProducts = useMemo(() => {
     const startIndex = (currentPage - 1) * PRODUCTS_PER_PAGE;
 
-    return limitedProducts.slice(
+    return catalogProducts.slice(
       startIndex,
       startIndex + PRODUCTS_PER_PAGE
     );
-  }, [limitedProducts, currentPage]);
+  }, [catalogProducts, currentPage]);
 
   // Переход между страницами
   const changePage = (nextPage: number) => {
@@ -473,7 +483,7 @@ export default function Catalog() {
         aria-label="Product search and filters"
       >
         <ProductFilters
-          products={products}
+          products={guitarProducts}
           onFiltersChange={handleFiltersChange}
         />
 
@@ -519,13 +529,13 @@ export default function Catalog() {
         </label>
       </details>
 
-      {/* LIMITED */}
+      {/* Все гитары и басы */}
       <section
         className="limited-section"
         id="limited"
         ref={limitedSectionRef}
       >
-        <h2 className="catalog-heading">LIMITED</h2>
+        <h2 className="catalog-heading">ALL GUITARS</h2>
 
         {loading ? (
           <p className="catalog-message">Loading products...</p>
@@ -589,14 +599,14 @@ export default function Catalog() {
               Showing {(currentPage - 1) * PRODUCTS_PER_PAGE + 1}–
               {Math.min(
                 currentPage * PRODUCTS_PER_PAGE,
-                limitedProducts.length
+                catalogProducts.length
               )}{" "}
-              of {limitedProducts.length} products
+              of {catalogProducts.length} products
             </p>
           </>
         ) : (
           <p className="catalog-message">
-            No limited models available.
+            No guitars found. Try changing your filters.
           </p>
         )}
       </section>

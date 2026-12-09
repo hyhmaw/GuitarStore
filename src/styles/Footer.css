@@ -8,8 +8,8 @@
   align-items: center;
   gap: 16px;
 
-  background: #666666;
-  color: #111111;
+  background: var(--footer-bg);
+  color: var(--footer-text);
 
   font-family: "Urbanist", sans-serif;
   text-align: center;
@@ -36,7 +36,6 @@
   justify-content: center;
   flex-wrap: wrap;
   gap: 14px;
-
   margin-top: 8px;
   font-size: 14px;
   font-weight: 500;
@@ -52,6 +51,12 @@
   opacity: 0.6;
 }
 
+.footer-socials a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
 .footer-socials span {
   opacity: 0.5;
 }
@@ -60,8 +65,7 @@
   width: 100%;
   margin: 20px 0 0;
   padding-top: 20px;
-  border-top: 1px solid rgba(0, 0, 0, 0.2);
-
+  border-top: 1px solid currentColor;
   font-size: 12px;
   font-weight: 400;
   letter-spacing: 0.03em;

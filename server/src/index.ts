@@ -8,12 +8,14 @@ import { Pool } from 'pg';
 import bcrypt from 'bcryptjs';
 import {
   createHmac,
+  createHash,
+  randomBytes,
   randomUUID,
   timingSafeEqual,
-} from 'crypto';
+} from "node:crypto";
 import { mkdir, writeFile, unlink } from 'fs/promises';
 import nodemailer from "nodemailer";
-import { randomBytes, createHash } from "node:crypto";
+
 
 const app = express();
 const PORT = Number(process.env['PORT'] ?? 3000);
@@ -161,6 +163,20 @@ async function getAuthenticatedUser(
 
   const payload = verifyToken(token);
   if (!payload) return null;
+
+  const tokenHash = createHash('sha256')
+    .update(token)
+    .digest('hex');
+
+  const revoked = await pool.query(
+    `SELECT 1
+     FROM revoked_tokens
+     WHERE token_hash = $1
+       AND expires_at > NOW()`,
+    [tokenHash]
+  );
+
+  if (revoked.rowCount) return null;
 
   const result = await pool.query<AuthUser>(
     `SELECT
@@ -644,9 +660,47 @@ app.get('/auth/me', authenticate, (req, res) => {
   res.status(200).json({ user: getUser(req) });
 });
 
-app.post('/auth/logout', (_req, res) => {
-  // The client removes its bearer token.
-  res.status(200).json({ message: 'Logged out successfully.' });
+app.post('/auth/logout', async (req, res) => {
+  try {
+    const token = getTokenFromRequest(req);
+
+    if (!token) {
+      res.status(401).json({
+        message: 'Unauthorized.',
+      });
+      return;
+    }
+
+    const payload = verifyToken(token);
+
+    if (!payload) {
+      res.status(401).json({
+        message: 'Invalid or expired token.',
+      });
+      return;
+    }
+
+    const tokenHash = createHash('sha256')
+      .update(token)
+      .digest('hex');
+
+    await pool.query(
+      `INSERT INTO revoked_tokens (token_hash, expires_at)
+       VALUES ($1, to_timestamp($2))
+       ON CONFLICT (token_hash) DO NOTHING`,
+      [tokenHash, payload.exp]
+    );
+
+    res.status(200).json({
+      message: 'Logged out successfully.',
+    });
+  } catch (error) {
+    console.error('Logout error:', error);
+
+    res.status(500).json({
+      message: 'Logout failed.',
+    });
+  }
 });
 
 // ======================================================
@@ -882,30 +936,53 @@ app.get(
   }
 );
 
+
 app.post(
   '/customer/orders',
   authenticate,
   requireRoles('customer'),
   async (req, res) => {
     let client;
-    
+    let userId: number | null = null;
+    let idempotencyKey = '';
+
     try {
+      const user = getUser(req);
+      userId = user.id;
 
       client = await pool.connect();
-      const user = getUser(req);
+
       const deliveryAddress =
         typeof req.body.deliveryAddress === 'string'
           ? req.body.deliveryAddress.trim()
           : '';
 
+      const headerKey = req.headers['idempotency-key'];
+
+      idempotencyKey =
+        typeof headerKey === 'string'
+          ? headerKey.trim()
+          : typeof req.body.idempotencyKey === 'string'
+            ? req.body.idempotencyKey.trim()
+            : '';
+
+      if (!idempotencyKey) {
+        idempotencyKey = randomUUID();
+      }
+
+      if (idempotencyKey.length > 200) {
+        res.status(400).json({
+          message: 'Invalid idempotency key.',
+        });
+        return;
+      }
+
       const rawItems = req.body.items;
-      const idempotencyKey =
-        req.headers['idempotency-key'] ||
-        req.body.idempotencyKey ||
-        randomUUID();
 
       if (!deliveryAddress) {
-        res.status(400).json({ message: 'Delivery address is required.' });
+        res.status(400).json({
+          message: 'Delivery address is required.',
+        });
         return;
       }
 
@@ -914,7 +991,9 @@ app.post(
         rawItems.length === 0 ||
         rawItems.length > 50
       ) {
-        res.status(400).json({ message: 'Invalid order items.' });
+        res.status(400).json({
+          message: 'Invalid order items.',
+        });
         return;
       }
 
@@ -931,23 +1010,33 @@ app.post(
           quantity <= 0 ||
           quantity > 100
         ) {
-          res.status(400).json({ message: 'Invalid product or quantity.' });
+          res.status(400).json({
+            message: 'Invalid product or quantity.',
+          });
           return;
         }
 
-        quantities.set(
-          productId,
-          (quantities.get(productId) ?? 0) + quantity
-        );
+        const totalQuantity =
+          (quantities.get(productId) ?? 0) + quantity;
+
+        if (totalQuantity > 100) {
+          res.status(400).json({
+            message: 'Invalid product quantity.',
+          });
+          return;
+        }
+
+        quantities.set(productId, totalQuantity);
       }
 
       await client.query('BEGIN');
 
+      // Проверяем, не был ли заказ уже создан.
       const existing = await client.query(
         `SELECT id, user_id AS "userId"
          FROM orders
          WHERE idempotency_key = $1`,
-        [String(idempotencyKey)]
+        [idempotencyKey]
       );
 
       if (existing.rows[0]) {
@@ -968,6 +1057,7 @@ app.post(
       }
 
       let totalPrice = 0;
+
       const orderItems: {
         productId: number;
         productName: string;
@@ -975,9 +1065,14 @@ app.post(
         price: number;
       }[] = [];
 
+      // Блокируем строки товаров на время оформления заказа.
       for (const [productId, quantity] of quantities) {
         const productResult = await client.query(
-          `SELECT id, name, price, stock_quantity AS "stockQuantity"
+          `SELECT
+             id,
+             name,
+             price,
+             stock_quantity AS "stockQuantity"
            FROM products
            WHERE id = $1
            FOR UPDATE`,
@@ -991,10 +1086,13 @@ app.post(
         }
 
         if (Number(product.stockQuantity) < quantity) {
-          throw new Error(`Not enough stock for ${product.name}.`);
+          throw new Error(
+            `Not enough stock for ${product.name}.`
+          );
         }
 
         const price = Number(product.price);
+
         totalPrice += price * quantity;
 
         orderItems.push({
@@ -1012,21 +1110,36 @@ app.post(
         );
       }
 
+      // Создаём заказ.
       const orderResult = await client.query(
         `INSERT INTO orders (
-           user_id, status, delivery_address, total_price, idempotency_key
+           user_id,
+           status,
+           delivery_address,
+           total_price,
+           idempotency_key
          )
          VALUES ($1, 'accepted', $2, $3, $4)
          RETURNING id`,
-        [user.id, deliveryAddress, totalPrice, String(idempotencyKey)]
+        [
+          user.id,
+          deliveryAddress,
+          totalPrice,
+          idempotencyKey,
+        ]
       );
 
       const orderId = orderResult.rows[0].id;
 
+      // Сохраняем товары и цены на момент покупки.
       for (const item of orderItems) {
         await client.query(
           `INSERT INTO order_items (
-             order_id, product_id, product_name, quantity, price_at_purchase
+             order_id,
+             product_id,
+             product_name,
+             quantity,
+             price_at_purchase
            )
            VALUES ($1, $2, $3, $4, $5)`,
           [
@@ -1049,10 +1162,64 @@ app.post(
       });
     } catch (error) {
       await client?.query('ROLLBACK');
+
+      const pgError = error as {
+        code?: string;
+        message?: string;
+      };
+
+      // Два одинаковых запроса могли одновременно пройти
+      // первоначальную проверку. Уникальный индекс остановит второй.
+      if (pgError.code === '23505' && idempotencyKey) {
+        try {
+          const existing = await pool.query(
+            `SELECT id, user_id AS "userId"
+             FROM orders
+             WHERE idempotency_key = $1`,
+            [idempotencyKey]
+          );
+
+          if (existing.rows[0]) {
+            if (
+              userId === null ||
+              Number(existing.rows[0].userId) !== userId
+            ) {
+              res.status(409).json({
+                message: 'This idempotency key has already been used.',
+              });
+              return;
+            }
+
+            res.status(200).json({
+              message: 'Order already exists.',
+              orderId: existing.rows[0].id,
+            });
+            return;
+          }
+        } catch (lookupError) {
+          console.error(
+            'Idempotency lookup error:',
+            lookupError
+          );
+        }
+      }
+
       console.error('Create order error:', error);
 
       const message =
-        error instanceof Error ? error.message : 'Could not create order.';
+        error instanceof Error
+          ? error.message
+          : 'Could not create order.';
+
+      if (message.startsWith('Not enough stock')) {
+        res.status(409).json({ message });
+        return;
+      }
+
+      if (message.startsWith('Product ') && message.endsWith(' was not found.')) {
+        res.status(404).json({ message });
+        return;
+      }
 
       res.status(400).json({ message });
     } finally {
@@ -1060,6 +1227,7 @@ app.post(
     }
   }
 );
+
 
 app.patch(
   '/customer/orders/:id/cancel',
@@ -1182,7 +1350,7 @@ app.post(
 
       if (!purchase.rowCount) {
         res.status(403).json({
-          message: 'You can review a product only after it has been delivered.',
+          message: 'You can review a product only after your order has been shipped.',
         });
         return;
       }

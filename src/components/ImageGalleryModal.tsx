@@ -20,19 +20,40 @@ export default function ImageGalleryModal({
 }: ImageGalleryModalProps) {
   const hasMultipleImages = images.length > 1;
 
+  const safeIndex = Math.min(
+    Math.max(activeIndex, 0),
+    images.length - 1
+  );
+
   const showPrevious = useCallback(() => {
-    onChange((activeIndex - 1 + images.length) % images.length);
-  }, [activeIndex, images.length, onChange]);
+    if (images.length < 2) return;
+
+    onChange((safeIndex - 1 + images.length) % images.length);
+  }, [safeIndex, images.length, onChange]);
 
   const showNext = useCallback(() => {
-    onChange((activeIndex + 1) % images.length);
-  }, [activeIndex, images.length, onChange]);
+    if (images.length < 2) return;
+
+    onChange((safeIndex + 1) % images.length);
+  }, [safeIndex, images.length, onChange]);
 
   useEffect(() => {
+    if (images.length === 0) return;
+
+    const previousOverflow = document.body.style.overflow;
+
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-      if (event.key === "ArrowLeft" && hasMultipleImages) showPrevious();
-      if (event.key === "ArrowRight" && hasMultipleImages) showNext();
+      if (event.key === "Escape") {
+        onClose();
+      }
+
+      if (event.key === "ArrowLeft" && hasMultipleImages) {
+        showPrevious();
+      }
+
+      if (event.key === "ArrowRight" && hasMultipleImages) {
+        showNext();
+      }
     };
 
     document.addEventListener("keydown", handleKeyDown);
@@ -40,9 +61,15 @@ export default function ImageGalleryModal({
 
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
-  }, [hasMultipleImages, onClose, showNext, showPrevious]);
+  }, [
+    images.length,
+    hasMultipleImages,
+    onClose,
+    showPrevious,
+    showNext,
+  ]);
 
   if (images.length === 0) return null;
 
@@ -50,7 +77,9 @@ export default function ImageGalleryModal({
     <div
       className="image-gallery-overlay"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
       }}
     >
       <div
@@ -82,8 +111,8 @@ export default function ImageGalleryModal({
 
           <img
             className="image-gallery-large-image"
-            src={images[activeIndex]}
-            alt={`${productName} — image ${activeIndex + 1}`}
+            src={images[safeIndex]}
+            alt={`${productName} — image ${safeIndex + 1}`}
           />
 
           {hasMultipleImages && (
@@ -99,7 +128,7 @@ export default function ImageGalleryModal({
         </div>
 
         <div className="image-gallery-counter">
-          {activeIndex + 1} / {images.length}
+          {safeIndex + 1} / {images.length}
         </div>
 
         {hasMultipleImages && (
@@ -109,11 +138,13 @@ export default function ImageGalleryModal({
                 key={`${image}-${index}`}
                 type="button"
                 className={`image-gallery-thumbnail ${
-                  index === activeIndex ? "active" : ""
+                  index === safeIndex ? "active" : ""
                 }`}
                 onClick={() => onChange(index)}
                 aria-label={`Show image ${index + 1}`}
-                aria-current={index === activeIndex ? "true" : undefined}
+                aria-current={
+                  index === safeIndex ? "true" : undefined
+                }
               >
                 <img src={image} alt="" />
               </button>

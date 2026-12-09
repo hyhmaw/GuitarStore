@@ -9,9 +9,12 @@ import { ArrowLeft, CheckCircle, ShoppingBag } from "lucide-react";
 import { getCurrentUser, getAuthToken } from "../utils/auth";
 import {
   getCart,
+  setCart,
   clearCart,
   type CartItem,
 } from "../utils/cart";
+
+import { getProducts } from "../services/productService";
 
 import { createOrder } from "../services/orderService";
 
@@ -104,29 +107,73 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     .join(", ");
 
   try {
-    const result = await createOrder(
-      cartItems.map((item) => ({
-        productId: Number(item.product.id),
-        quantity: item.quantity,
-      })),
-      deliveryAddress,
-      idempotencyKey
+  // Получаем актуальные товары и остатки с сервера
+  const products = await getProducts();
+
+  const refreshedCart = cartItems.map((item) => {
+    const latestProduct = products.find(
+      (product) => product.id === item.product.id
     );
 
-    clearCart();
-    setCartItems([]);
+    if (!latestProduct) {
+      return {
+        ...item,
+        product: {
+          ...item.product,
+          stockQuantity: 0,
+        },
+      };
+    }
 
-    setOrderNumber(`YOJU-${String(result.orderId).padStart(6, "0")}`);
-    setOrderPlaced(true);
-  } catch (error) {
+    return {
+      ...item,
+      product: latestProduct,
+    };
+  });
+
+  // Сохраняем обновлённые данные корзины
+  setCart(refreshedCart);
+  setCartItems(refreshedCart);
+
+  // Проверяем наличие и количество
+  const unavailableItems = refreshedCart.filter(
+    (item) =>
+      item.product.stockQuantity <= 0 ||
+      item.quantity > item.product.stockQuantity
+  );
+
+  if (unavailableItems.length > 0) {
     setSubmitError(
-      error instanceof Error
-        ? error.message
-        : "Unable to place your order. Please try again."
+      "Some products are unavailable or have insufficient stock. Please review your cart."
     );
-  } finally {
-    setSubmitting(false);
+    return;
   }
+
+  const result = await createOrder(
+    refreshedCart.map((item) => ({
+      productId: Number(item.product.id),
+      quantity: item.quantity,
+    })),
+    deliveryAddress,
+    idempotencyKey
+  );
+
+  clearCart();
+  setCartItems([]);
+
+  setOrderNumber(
+    `YOJU-${String(result.orderId).padStart(6, "0")}`
+  );
+  setOrderPlaced(true);
+} catch (error) {
+  setSubmitError(
+    error instanceof Error
+      ? error.message
+      : "Unable to place your order. Please try again."
+  );
+} finally {
+  setSubmitting(false);
+}
 };
 
 
@@ -394,10 +441,10 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
                     <h3>{item.product.name}</h3>
                     <p>Quantity: {item.quantity}</p>
                     <span>
-                      {(item.product.price * item.quantity).toLocaleString(
-                        "en-US"
-                      )}{" "}
-                      €
+                     {((item.product.price * item.quantity) / 100).toLocaleString(
+  "en-US",
+  { maximumFractionDigits: 2 }
+)} €
                     </span>
                   </div>
                 </div>
@@ -406,17 +453,17 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
 
             <div className="checkout-summary-line">
               <span>SUBTOTAL</span>
-              <span>{subtotal.toLocaleString("en-US")} €</span>
+              <span>{((subtotal) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} €</span>
             </div>
 
             <div className="checkout-summary-line">
               <span>DELIVERY</span>
-              <span>{deliveryPrice === 0 ? "To be determined" : `${deliveryPrice} €`}</span>
+              <span>{deliveryPrice === 0 ? "To be determined" : `${((deliveryPrice) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} €`}</span>
             </div>
 
             <div className="checkout-summary-total">
               <span>TOTAL</span>
-              <strong>{total.toLocaleString("en-US")} €</strong>
+              <strong>{((total) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} €</strong>
             </div>
 
             <p className="checkout-delivery-note">
