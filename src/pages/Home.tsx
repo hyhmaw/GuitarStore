@@ -1,13 +1,13 @@
+
 import { ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import type { MouseEvent } from "react";
 import "../styles/Home.css";
 
 export default function Home() {
   const navigate = useNavigate();
 
-  const handleLimitedClick = (
-    event: React.MouseEvent<HTMLAnchorElement>,
-  ) => {
+  const handleLimitedClick = (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
 
     if (window.innerWidth <= 768) {
@@ -35,6 +35,7 @@ export default function Home() {
             href="/catalog#limited"
             className="home-banner-link"
             onClick={handleLimitedClick}
+            aria-label="Explore the limited guitar series"
           >
             <span>
               Check out our new{" "}

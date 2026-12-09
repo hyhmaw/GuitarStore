@@ -1,5 +1,4 @@
 
-
 * {
   box-sizing: border-box;
 }
@@ -20,8 +19,12 @@ body {
   min-height: 100svh;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  font-family: "Inter", sans-serif;
+  font-family: "Urbanist", sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
@@ -52,10 +55,6 @@ button {
 img {
   display: block;
   max-width: 100%;
-}
-
-html {
-  scroll-behavior: smooth;
 }
 
 @media (prefers-reduced-motion: reduce) {

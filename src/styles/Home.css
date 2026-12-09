@@ -13,11 +13,11 @@
 /* HERO SECTION */
 
 .home-hero {
-  position: relative;
+   position: relative;
   width: 100%;
+  min-height: 600px;
   height: 100vh;
   height: 100svh;
-  min-height: 600px;
   margin: 0;
   padding: 0;
   border-radius: 0;
