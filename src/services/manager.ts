@@ -2,7 +2,7 @@
 import { getAuthToken } from "../utils/auth";
 import type { Product } from "../types/product";
 
-const API_URL = "http://localhost:3000";
+import API_URL from "./api";
 
 export type ManagerProductInput = {
   name: string;

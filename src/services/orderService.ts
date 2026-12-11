@@ -1,7 +1,7 @@
 
 import { getAuthToken } from "../utils/auth";
 
-const API_URL = "http://localhost:3000";
+import API_URL from "./api";
 
 export type CreateOrderItem = {
   productId: number;

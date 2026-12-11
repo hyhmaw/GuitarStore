@@ -17,8 +17,7 @@ export type User = {
   avatar?: string;
   cards?: SavedCard[];
 };
-
-const API_URL = "http://localhost:3000";
+import API_URL from "../services/api";
 
 const AUTH_KEY = "yoju_user";
 const TOKEN_KEY = "yoju_token";
