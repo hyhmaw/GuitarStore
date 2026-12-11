@@ -19,7 +19,9 @@ import nodemailer from "nodemailer";
 
 const app = express();
 const PORT = Number(process.env['PORT'] ?? 3000);
-const PUBLIC_URL = process.env['PUBLIC_URL'] ?? `http://localhost:${PORT}`;
+const PUBLIC_URL = (
+  process.env['PUBLIC_URL'] ?? `http://localhost:${PORT}`
+).replace(/\/+$/, '');
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -81,9 +83,23 @@ type ProductInput = {
   specifications?: unknown;
 };
 
+const allowedOrigins = [
+  'http://localhost:5173',
+  ...(process.env.FRONTEND_URL ?? '')
+    .split(',')
+    .map((url) => url.trim().replace(/\/+$/, ''))
+    .filter(Boolean),
+];
+
 app.use(
   cors({
-    origin: 'http://localhost:5173',
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error('Not allowed by CORS'));
+      }
+    },
     allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   })
