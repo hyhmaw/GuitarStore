@@ -1,3 +1,4 @@
+
 // use prisma-8
 
 model User {
@@ -40,7 +41,7 @@ model Product {
 
   category       Category       @relation(fields: [categoryId], references: [id])
   images         ProductImage[]
-  tags           Tag[]
+  productTags    ProductTag[]
   orderItems     OrderItem[]
   reviews        Review[]
 
@@ -61,10 +62,10 @@ model ProductImage {
 }
 
 model Tag {
-  id       Int       @id @default(autoincrement())
-  name     String    @unique
+  id          Int           @id @default(autoincrement())
+  name        String        @unique
 
-  products Product[]
+  productTags ProductTag[]
 
   @@map("tags")
 }

@@ -466,6 +466,21 @@
                   "namespace": "public"
                 }
               },
+              "productTags": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "productId"
+                  ]
+                },
+                "to": {
+                  "model": "ProductTag",
+                  "namespace": "public"
+                }
+              },
               "reviews": {
                 "cardinality": "1:N",
                 "on": {
@@ -478,34 +493,6 @@
                 },
                 "to": {
                   "model": "Review",
-                  "namespace": "public"
-                }
-              },
-              "tags": {
-                "cardinality": "N:M",
-                "on": {
-                  "localFields": [
-                    "id"
-                  ],
-                  "targetFields": [
-                    "product_id"
-                  ]
-                },
-                "through": {
-                  "childColumns": [
-                    "tag_id"
-                  ],
-                  "namespaceId": "public",
-                  "parentColumns": [
-                    "product_id"
-                  ],
-                  "table": "product_tags",
-                  "targetColumns": [
-                    "id"
-                  ]
-                },
-                "to": {
-                  "model": "Tag",
                   "namespace": "public"
                 }
               }
@@ -837,31 +824,18 @@
               }
             },
             "relations": {
-              "products": {
-                "cardinality": "N:M",
+              "productTags": {
+                "cardinality": "1:N",
                 "on": {
                   "localFields": [
                     "id"
                   ],
                   "targetFields": [
-                    "tag_id"
-                  ]
-                },
-                "through": {
-                  "childColumns": [
-                    "product_id"
-                  ],
-                  "namespaceId": "public",
-                  "parentColumns": [
-                    "tag_id"
-                  ],
-                  "table": "product_tags",
-                  "targetColumns": [
-                    "id"
+                    "tagId"
                   ]
                 },
                 "to": {
-                  "model": "Product",
+                  "model": "ProductTag",
                   "namespace": "public"
                 }
               }

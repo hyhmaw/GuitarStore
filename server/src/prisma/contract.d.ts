@@ -349,9 +349,9 @@ export namespace Models {
     category: public_Category;
     images: public_ProductImage[];
     orderItems: public_OrderItem[];
+    productTags: public_ProductTag[];
     reviews: public_Review[];
-    tags: public_Tag[];
-    readonly [RelationKeys]?: 'category' | 'images' | 'orderItems' | 'reviews' | 'tags';
+    readonly [RelationKeys]?: 'category' | 'images' | 'orderItems' | 'productTags' | 'reviews';
   };
   export type public_ProductImage = {
     id: FieldOutputTypes['public']['ProductImage']['id'];
@@ -385,8 +385,8 @@ export namespace Models {
   export type public_Tag = {
     id: FieldOutputTypes['public']['Tag']['id'];
     name: FieldOutputTypes['public']['Tag']['name'];
-    products: public_Product[];
-    readonly [RelationKeys]?: 'products';
+    productTags: public_ProductTag[];
+    readonly [RelationKeys]?: 'productTags';
   };
   export type public_User = {
     createdAt: FieldOutputTypes['public']['User']['createdAt'];
@@ -1368,6 +1368,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['productId'];
                 };
               };
+              readonly productTags: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ProductTag';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['productId'];
+                };
+              };
               readonly reviews: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -1377,21 +1388,6 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['productId'];
-                };
-              };
-              readonly tags: {
-                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Tag' };
-                readonly cardinality: 'N:M';
-                readonly on: {
-                  readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['product_id'];
-                };
-                readonly through: {
-                  readonly table: 'product_tags';
-                  readonly namespaceId: 'public';
-                  readonly parentColumns: readonly ['product_id'];
-                  readonly childColumns: readonly ['tag_id'];
-                  readonly targetColumns: readonly ['id'];
                 };
               };
             };
@@ -1597,22 +1593,15 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
-              readonly products: {
+              readonly productTags: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'Product';
+                  readonly model: 'ProductTag';
                 };
-                readonly cardinality: 'N:M';
+                readonly cardinality: '1:N';
                 readonly on: {
                   readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['tag_id'];
-                };
-                readonly through: {
-                  readonly table: 'product_tags';
-                  readonly namespaceId: 'public';
-                  readonly parentColumns: readonly ['tag_id'];
-                  readonly childColumns: readonly ['product_id'];
-                  readonly targetColumns: readonly ['id'];
+                  readonly targetFields: readonly ['tagId'];
                 };
               };
             };
