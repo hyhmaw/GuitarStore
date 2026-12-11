@@ -16,7 +16,7 @@ import LimitedCatalog from "./pages/LimitedCatalog";
 import Product from "./pages/Product";
 import Auth from "./pages/Auth";
 import Account from "./pages/Account";
-import Checkout from "./pages/Checkout";
+import Checkout from "./pages/CheckOut";
 import Reviews from "./pages/Reviews";
 import Admin from "./pages/Admin";
 import Manager from "./pages/Manager";
