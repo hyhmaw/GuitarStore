@@ -12,6 +12,7 @@ import {
   Trash2,
   X,
   RefreshCw,
+  ArrowUp
 } from "lucide-react";
 
 import { logoutUser } from "../utils/auth";
@@ -42,6 +43,7 @@ const currencyFormatter = new Intl.NumberFormat("de-DE", {
   currency: "EUR",
 });
 
+
 function formatRevenue(value: number) {
   return currencyFormatter.format(value / 100);
 }
@@ -66,19 +68,28 @@ function getList<T>(
     if (Array.isArray(value)) {
       return value as T[];
     }
-  }
+  } 
+  
+
 
   return [];
 }
 
 export default function Admin() {
   const navigate = useNavigate();
-
+const [showScrollTop, setShowScrollTop] = useState(false);
+ const scrollToTop = () => {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  };
   const [activeSection, setActiveSection] =
     useState<Section>("categories");
 
   const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [managers, setManagers] = useState<AdminManager[]>([]);
+  
   const [report, setReport] = useState<SalesReport | null>(null);
 
   const [loading, setLoading] = useState(false);
@@ -171,6 +182,20 @@ export default function Admin() {
     return () => window.clearTimeout(timeoutId);
   }, [activeSection, loadCurrentSection]);
 
+  useEffect(() => {
+    const handleScroll = () => {
+      setShowScrollTop(window.scrollY > 400);
+    };
+
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, {
+      passive: true,
+    });
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+    };
+  }, []);
   useEffect(() => {
     if (activeSection !== "reports") return;
 
@@ -819,7 +844,18 @@ export default function Admin() {
                     </table>
                   </div>
                 </>
-              )}
+      
+              )}          
+              {showScrollTop && (
+                  <button
+                    className="catalog-scroll-top"
+                    type="button"
+                    aria-label="Back to top"
+                    onClick={scrollToTop}
+                  >
+                    <ArrowUp />
+                  </button>
+                )}
             </div>
           )}
         </section>

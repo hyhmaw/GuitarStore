@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Upload,
   EyeOff,
+  ArrowUp,
 } from "lucide-react";
 
 import { getCurrentUser, logoutUser } from "../utils/auth";
@@ -173,6 +174,14 @@ export default function Manager() {
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<ManagerOrder[]>([]);
   const [reviews, setReviews] = useState<ManagerReview[]>([]);
+  
+  const [showScrollTop, setShowScrollTop] = useState(false);
+ const scrollToTop = () => {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  };
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -238,6 +247,21 @@ export default function Manager() {
       setLoading(false);
     }
   }, [activeSection]);
+
+useEffect(() => {
+    const handleScroll = () => {
+      setShowScrollTop(window.scrollY > 400);
+    };
+
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, {
+      passive: true,
+    });
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+    };
+  }, []);
 
 useEffect(() => {
   let cancelled = false;
@@ -1031,6 +1055,16 @@ useEffect(() => {
               )}
             </div>
           )}
+          {showScrollTop && (
+                  <button
+                    className="catalog-scroll-top"
+                    type="button"
+                    aria-label="Back to top"
+                    onClick={scrollToTop}
+                  >
+                    <ArrowUp />
+                  </button>
+                )}
         </section>
       </div>
     </main>
