@@ -846,7 +846,10 @@ const [showScrollTop, setShowScrollTop] = useState(false);
                 </>
       
               )}          
-              {showScrollTop && (
+              
+            </div>
+          )}
+          {showScrollTop && (
                   <button
                     className="catalog-scroll-top"
                     type="button"
@@ -856,8 +859,6 @@ const [showScrollTop, setShowScrollTop] = useState(false);
                     <ArrowUp />
                   </button>
                 )}
-            </div>
-          )}
         </section>
       </div>
     </main>

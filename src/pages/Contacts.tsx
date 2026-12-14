@@ -35,7 +35,7 @@ export default function Contacts() {
           <div className="contacts-item">
             <h2>Customer Support</h2>
             <a href="mailto:support@yourbrand.com">
-              support@yourbrand.com
+              yojusupport@gmail.com
             </a>
           </div>
 
