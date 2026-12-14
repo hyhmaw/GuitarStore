@@ -17,6 +17,7 @@
 .product-navigation a {
   color: #000;
   text-decoration: none;
+  font-family: "Aboreto", sans-serif;
   font-size: 16px;
   font-weight: 500;
   letter-spacing: 1.5px;
@@ -60,7 +61,7 @@
   border: 1px solid #222;
   background: transparent;
   color: #222;
-  font-family: inherit;
+  font-family: "Aboreto", sans-serif;
   letter-spacing: 2px;
   cursor: pointer;
 }
@@ -81,6 +82,7 @@
 }
 
 .product-info h1 {
+  font-family: "Aboreto", sans-serif;
   margin: 0 0 20px;
   font-size: 32px;
   font-weight: 400;
@@ -188,6 +190,7 @@
 }
 
 .product-specifications {
+  font-family: "Aboreto", sans-serif;
   margin-top: 65px;
   padding-top: 30px;
   border-top: 1px solid var(--border, #ddd);
@@ -195,6 +198,7 @@
 }
 
 .product-specifications h2 {
+  font-family: "Aboreto", sans-serif;
   margin-bottom: 25px;
   font-size: 22px;
   font-weight: 400;
